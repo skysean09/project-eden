@@ -73,30 +73,31 @@ test('upgrades v0.2 saves that only stored west and east', () => {
   expect(restoreWorld(old, world.seed)?.environment).toMatchObject({ west: { elevation: 1 }, edits: {} })
 })
 
-test('fire orders nearby residents to evacuate in the same Worker tick and saves the route', () => {
+test('a fire brush changes only the world, then local observations enter each resident’s decision', () => {
   const session = new SimulationSession()
   const world = createWorld('eden')
-  const [resident] = world.people
+  const position = world.resourceLedger.foodPatches[0].position
   const protocolVersion = PROTOCOL_VERSION
   session.handle({ type: 'INIT', protocolVersion, messageId: 1, payload: { seed: world.seed, hidden: false } })
-  const fire = resident.position
   const responses = session.handle({
     type: 'COMMAND', protocolVersion, messageId: 2, worldId: world.worldId,
-    payload: { type: 'DIVINE_EDIT', points: [fire], tool: 'FIRE' },
+    payload: { type: 'DIVINE_EDIT', points: [position], tool: 'FIRE' },
   })
-  expect(responses[0]).toMatchObject({ tick: world.tick, payload: { events: expect.arrayContaining([
-    expect.objectContaining({ type: 'MOVEMENT_STARTED', actorId: resident.id }),
-  ]) } })
+  expect(responses[0]).toMatchObject({ payload: { events: [{ type: 'DIVINE_EDITED' }] } })
   const saved = responses.at(-1)
   if (saved?.type !== 'SNAPSHOT') throw new Error('Expected snapshot')
-  const changed = saved.payload.world
-  const fleeing = changed.people[0]
-  const target = fleeing.walk?.path.at(-1)
-  expect(fleeing.decisionTrace).toMatchObject({ considered: [{ reasons: ['fire'] }], outcome: { walking: true } })
-  expect(Math.hypot(target!.x - fire.x, target!.z - fire.z)).toBeGreaterThan(.5)
-  expect(changed.people.at(-1)).toEqual(world.people.at(-1))
-  expect(restoreWorld(serializeWorld(changed), world.seed)).toEqual(changed)
-  expect(advanceWorldHour(changed).state.people[0].position).toEqual(target)
+  expect(saved.payload.world.people).toEqual(world.people)
+
+  const { state } = advanceWorldHour(saved.payload.world)
+  const trace = state.people[0].decisionTrace
+  if (trace.status !== 'decided') throw new Error('Expected decision')
+  expect(state.people[0].observedFires).toMatchObject([{ position, tick: 1 }])
+  expect(trace.considered.some(({ reasons }) => reasons.includes('fire'))).toBe(true)
+  expect(trace.considered.filter(({ probability }) => probability > 0).length).toBeGreaterThan(1)
+  expect(state.people.at(-1)?.observedFires).toBeUndefined()
+  expect(state.environment.burnedFood).toBe(1)
+  expect(state.resourceLedger.foodPatches[0].units).toBeLessThan(24)
+  expect(restoreWorld(serializeWorld(state), world.seed)).toEqual(state)
 })
 
 test('a regular walk cannot enter a fire even if the terrain is walkable', () => {

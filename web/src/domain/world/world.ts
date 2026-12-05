@@ -4,7 +4,7 @@ import { createFounders, unitInterval, type Person } from '../agents/person'
 import { runResidentDecisions } from '../decisions/runHour'
 import { completeWalks, type ResidentActionEvent, type ResidentActionFailed, type MovementStarted } from './residentActions'
 import { createEnvironment, nearby, tickBrush, tickLand, type Environment } from './environment'
-import { reactToFire } from './fire'
+import { observeFires } from './fire'
 import type { DivineEvent } from './divine'
 import { createLedger, observeFood, type ResourceLedger } from './food'
 
@@ -61,8 +61,15 @@ export function advanceWorldHour(world: WorldState): { state: WorldState; event:
   const raining = Object.values(world.environment.edits).filter((edit) => tick <= edit.rainUntil)
   const edits = tickBrush(world.environment.edits, tick)
   const local = Object.values(edits)
+  const fires = local.filter((edit) => edit.fireUntil > tick).map((edit) => edit.fireAt ?? edit.position)
+  let burnedFood = world.environment.burnedFood
   let grownFood = world.environment.grownFood
   const foodPatches = world.resourceLedger.foodPatches.map((patch) => {
+    if (fires.some((fire) => nearby(fire, patch.position, .64))) {
+      if (!patch.units) return patch
+      burnedFood = (burnedFood ?? 0) + 1
+      return { ...patch, units: patch.units - 1 }
+    }
     const land = patch.position.x < 0 ? west : east
     const wet = land.moisture >= 62 || local.some((edit) => edit.moisture >= 62 && nearby(edit.rainAt ?? edit.position, patch.position, 1.5))
     if (tick % 2 || !wet || patch.units >= 24) return patch
@@ -70,22 +77,21 @@ export function advanceWorldHour(world: WorldState): { state: WorldState; event:
     return { ...patch, units: patch.units + 1 }
   })
   const resourceLedger = { ...world.resourceLedger, foodPatches }
-  const environment = { west, east, grownFood, edits }
+  const environment = { west, east, grownFood, edits, ...(burnedFood === undefined ? {} : { burnedFood }) }
   const arrivals = completeWalks({ ...world, tick, simTimeMinutes, environment, resourceLedger })
   const people = arrivals.state.people.map((person) => {
     const land = person.position.x < 0 ? west : east
     const wet = tick <= land.rainUntil || raining.some((edit) => nearby(edit.rainAt ?? edit.position, person.position, 1.5))
     const heat = local.some((edit) => edit.fireUntil > tick && nearby(edit.fireAt ?? edit.position, person.position, .72))
-    return observeFood({
+    return observeFires(observeFood({
       ...person,
       needs: {
         hunger: unitInterval(person.needs.hunger + .018),
         fatigue: unitInterval(person.needs.fatigue + (heat ? .075 : wet ? .043 : .012)),
       },
-    }, resourceLedger, simTimeMinutes)
+    }, resourceLedger, simTimeMinutes), fires, tick)
   })
-  const response = reactToFire({ ...arrivals.state, people })
-  const { state, events } = runResidentDecisions(response.state)
+  const { state, events } = runResidentDecisions({ ...arrivals.state, people })
   const event: WorldHourTick = { type: 'WORLD_HOUR_TICK', tick, simTimeMinutes }
-  return { state, event, events: [event, ...arrivals.events, ...response.events, ...events] }
+  return { state, event, events: [event, ...arrivals.events, ...events] }
 }

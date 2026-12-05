@@ -1,10 +1,7 @@
-import type { Person, Position } from '../agents/person'
-import { MAX_WALK_STEP, withinSettlement } from '../agents/settlement'
-import { planLandWalk } from './divine'
-import { nearby } from './environment'
-import type { WorldEvent, WorldState } from './world'
+import type { FireObservation, Person, Position } from '../agents/person'
+import { brushKey, nearby } from './environment'
+import type { WorldState } from './world'
 
-const dangerRadius = 1.1
 const flameRadius = .64
 
 export function activeFires(world: WorldState) {
@@ -30,59 +27,22 @@ export function fireThreatensPath(path: readonly Position[], fires: readonly Pos
   })
 }
 
-export function isReactingToFire(person: Person) {
-  const trace = person.decisionTrace
-  return trace.status === 'decided' && trace.considered[trace.chosenIndex].reasons.includes('fire')
-}
-
-function escapePath(world: WorldState, from: Position, fires: readonly Position[]) {
-  const clearance = (point: Position) =>
-    fires.reduce((nearest, fire) => Math.min(nearest, Math.hypot(point.x - fire.x, point.z - fire.z)), Infinity)
-  let safest = clearance(from) + .035
-  let best: Position[] | null = null
-  for (const radius of [MAX_WALK_STEP, MAX_WALK_STEP * .55]) {
-    for (let step = 0; step < 16; step++) {
-      const angle = step / 16 * Math.PI * 2
-      const target = withinSettlement({ x: from.x + Math.cos(angle) * radius, z: from.z + Math.sin(angle) * radius })
-      const distance = clearance(target)
-      if (distance <= safest) continue
-      const path = planLandWalk(from, target, world.environment)
-      if (!path || fireThreatensPath(path, fires, true)) continue
-      safest = distance
-      best = path
+export function observeFires(person: Person, fires: readonly Position[], tick: number): Person {
+  const { position, traits } = person
+  const sight = .85 + .75 * traits.observation
+  const observations = new Map<string, FireObservation>()
+  for (const sighting of person.observedFires ?? []) {
+    if (tick - sighting.tick < 4 && !nearby(sighting.position, position, sight)) {
+      observations.set(brushKey(sighting.position), sighting)
     }
   }
-  return best
-}
-
-export function reactToFire(world: WorldState) {
-  const fires = activeFires(world)
-  const events: WorldEvent[] = []
-  if (!fires.length) return { state: world, events }
-  const people = world.people.map((person): Person => {
-    const near = fires.some((fire) => nearby(fire, person.position, dangerRadius))
-    if (person.walk) {
-      const escaping = isReactingToFire(person)
-      const threatened = fireThreatensPath(person.walk.path, fires, escaping)
-      if (!threatened && (escaping || !near)) return person
-    } else if (!near) return person
-
-    const path = escapePath(world, person.position, fires)
-    const walk = path ? { startTick: world.tick, path } : undefined
-    const action = path
-      ? { type: 'EXPLORE' as const, actorId: person.id, target: path[path.length - 1] }
-      : { type: 'REST' as const, actorId: person.id }
-    if (walk) events.push({ type: 'MOVEMENT_STARTED', actorId: person.id, walk, tick: world.tick, simTimeMinutes: world.simTimeMinutes })
-
-    return {
-      ...person,
-      walk,
-      decisionTrace: {
-        status: 'decided', sourceTick: world.tick, chosenIndex: 0,
-        considered: [{ action, utility: 1, probability: 1, reasons: ['fire'] }],
-        outcome: walk ? { ok: true, walking: true } : { ok: true },
-      },
-    }
-  })
-  return { state: { ...world, people }, events }
+  for (const fire of fires) {
+    if (!nearby(position, fire, sight)) continue
+    const confidence = .45 + .27 * traits.observation
+      + .25 * (1 - Math.hypot(position.x - fire.x, position.z - fire.z) / sight)
+    observations.set(brushKey(fire), { position: fire, confidence, tick })
+  }
+  if (!person.observedFires && !observations.size) return person
+  const observedFires = [...observations.values()].sort((a, b) => b.tick - a.tick || b.confidence - a.confidence).slice(0, 6)
+  return { ...person, observedFires }
 }

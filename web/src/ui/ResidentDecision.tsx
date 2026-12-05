@@ -23,13 +23,8 @@ export function ResidentDecision({ trace }: { trace: DecisionTrace | { status: '
     REST: '휴식',
     EXPLORE: chosen.beliefEvidenceId ? '먹을거리 쪽으로 이동' : '주변 탐색',
   }
-  if (chosen.reasons.includes('fire')) {
-    return <div className="resident-decision" aria-label="최근 결정">
-      <p><strong>{trace.outcome.ok && trace.outcome.walking ? '불길에서 대피 중' : '불길을 피해 멈췄어요'}</strong></p>
-      <p>이유 · 가까운 불길</p>
-    </div>
-  }
-  const title = trace.outcome.ok
+  const movedForSafety = chosen.action.type === 'EXPLORE' && chosen.reasons.length === 1 && chosen.reasons[0] === 'fire'
+  const title = movedForSafety && trace.outcome.ok ? '불길에서 멀어지는 중' : trace.outcome.ok
     ? (trace.outcome.walking ? (chosen.beliefEvidenceId ? '채집터로 걷는 중' : '주변을 둘러보는 중') : labels[chosen.action.type])
     : labels[chosen.action.type]
   const explanation = chosen.reasons.map((reason) => reasons[reason]).join(', ')

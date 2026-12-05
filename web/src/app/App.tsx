@@ -6,7 +6,6 @@ import type { PersonId, Position } from '../domain/agents/person'
 import { useCloudAccount } from './useCloudAccount'
 import { useSimulation } from './useSimulation'
 import { WorldSpeed } from '../ui/WorldSpeed'
-import { isReactingToFire } from '../domain/world/fire'
 import type { DivineTool } from '../domain/world/environment'
 import { DivineTools } from '../ui/DivineTools'
 import { IslandBoundary } from './IslandBoundary'
@@ -37,7 +36,6 @@ function IslandGame({ account }: { account: ReturnType<typeof useCloudAccount> }
     window.addEventListener('keydown', cancel)
     return () => window.removeEventListener('keydown', cancel)
   }, [tool, menuOpen])
-  const evacuating = tool ? snapshot?.world.people.filter((person) => person.walk && isReactingToFire(person)).length : 0
   return (
     <main className="eden">
       <header className="brand">
@@ -79,7 +77,7 @@ function IslandGame({ account }: { account: ReturnType<typeof useCloudAccount> }
         {!account.userId && saveStatus.message && <p className="save-notice" role="status">{saveStatus.message}</p>}
       </section>
       {tool && !menuOpen && <aside className="divine-tools active-brush" aria-label="선택한 신의 손 도구">
-        <p>{evacuating ? `주민 ${evacuating}명이 불길에서 대피 중이에요.` : '섬을 클릭하거나 드래그하세요.'}</p>
+        <p>섬을 클릭하거나 드래그하세요.</p>
         <DivineTools tool={tool} select={selectTool} />
         {editNotice && <p role="status">{editNotice}</p>}
       </aside>}

@@ -31,6 +31,12 @@ export interface FoodBelief {
   readonly observedAtSimTime: number
 }
 
+export interface FireObservation {
+  readonly position: Position
+  readonly confidence: number
+  readonly tick: number
+}
+
 export interface Person {
   readonly id: PersonId
   readonly name: string
@@ -39,6 +45,7 @@ export interface Person {
   readonly traits: PulseTraits
   readonly needs: { readonly hunger: number; readonly fatigue: number }
   readonly beliefs: Readonly<Partial<Record<FoodPatchId, FoodBelief>>>
+  readonly observedFires?: readonly FireObservation[]
   readonly foodUnits: number
   readonly goals: readonly { readonly id: string }[]
   readonly memories: readonly { readonly eventId: string; readonly tick: number }[]

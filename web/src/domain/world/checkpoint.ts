@@ -141,6 +141,10 @@ export function restoreWorld(checkpoint: unknown, seed: string): WorldState | nu
       || !record(person.learning) || person.learning.status !== 'notImplemented'
       || !validTrace(person.decisionTrace, person.id, worldId, raw.tick)) return null
 
+    if (person.observedFires !== undefined && (!Array.isArray(person.observedFires) || person.observedFires.length > 6
+      || !person.observedFires.every((fire) => record(fire) && validPosition(fire.position)
+        && inUnitInterval(fire.confidence) && natural(fire.tick) && fire.tick <= (raw.tick as number)))) return null
+
     const trace = person.decisionTrace as { outcome?: { walking?: true }; considered?: { action: { target?: Position } }[]; chosenIndex?: number }
     if (person.walk !== undefined) {
       const walk = person.walk
@@ -167,6 +171,6 @@ export function restoreWorld(checkpoint: unknown, seed: string): WorldState | nu
     units += person.foodUnits
   }
 
-  if (units !== INITIAL_FOOD_UNITS + environment.grownFood) return null
+  if (units + (environment.burnedFood ?? 0) !== INITIAL_FOOD_UNITS + environment.grownFood) return null
   return { ...raw, schemaVersion: 5, definitionVersion: 'v02', environment } as unknown as WorldState
 }

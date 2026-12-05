@@ -5,17 +5,19 @@ import { distance, FOOD_REACH } from '../world/food'
 import type { ConsideredAction, DecisionTrace } from './types'
 
 type PerceivedContext = Pick<Person, 'id' | 'position' | 'needs' | 'foodUnits'> & {
-  readonly traits: Pick<Person['traits'], 'attention' | 'curiosity' | 'diligence' | 'risk_tolerance'>
+  readonly traits: Pick<Person['traits'], 'attention' | 'curiosity' | 'diligence' | 'risk_tolerance' | 'caution'>
+  readonly observedFires: NonNullable<Person['observedFires']>
   readonly observedFood: readonly FoodBelief[]
 }
 type Candidate = Omit<ConsideredAction, 'probability'>
 
 export function perceive(person: Person): PerceivedContext {
   const { id, position, needs, foodUnits, traits } = person
-  const { attention, curiosity, diligence, risk_tolerance } = traits
+  const { attention, curiosity, diligence, risk_tolerance, caution } = traits
   return {
     id, position, needs, foodUnits,
-    traits: { attention, curiosity, diligence, risk_tolerance },
+    traits: { attention, curiosity, diligence, risk_tolerance, caution },
+    observedFires: person.observedFires ?? [],
     observedFood: Object.values(person.beliefs).filter((belief): belief is FoodBelief => belief !== undefined),
   }
 }
@@ -90,6 +92,45 @@ export function chooseAction(context: PerceivedContext, sourceTick: number, rng:
         + (knownFood.length === 0 ? .34 * hunger : -.06 * hunger),
       reasons: ['curiosity'],
     })
+  }
+
+  if (context.observedFires.length) {
+    const dangerAt = (point: Position) => Math.max(0, ...context.observedFires.map((fire) => {
+      const age = Math.max(0, sourceTick - fire.tick)
+      return fire.confidence * Math.max(0, 1 - distance(point, fire.position) / 1.5) / (1 + age * .65)
+    }))
+    const here = dangerAt(position)
+    const caution = .85 + traits.caution * 1.4 + (1 - riskTolerance) * .9
+    for (const [index, candidate] of candidates.entries()) {
+      const target = candidate.action.type === 'EXPLORE' ? candidate.action.target
+        : candidate.beliefEvidenceId ? knownFood.find((food) => food.subjectId === candidate.beliefEvidenceId)?.position : position
+      const there = dangerAt(target ?? position)
+      const risk = candidate.action.type === 'EXPLORE' ? Math.max(there, here * .4) : Math.max(here, there)
+      if (risk <= .025) continue
+      candidates[index] = { ...candidate, utility: candidate.utility - caution * risk, reasons: [...candidate.reasons, 'fire'] }
+    }
+
+    let safer = position
+    let lowest = here
+    for (let step = 0; step < 12; step++) {
+      const angle = step * Math.PI / 6
+      const point = withinSettlement({
+        x: position.x + Math.cos(angle) * MAX_WALK_STEP,
+        z: position.z + Math.sin(angle) * MAX_WALK_STEP,
+      })
+      const risk = dangerAt(point)
+      if (risk < lowest) {
+        lowest = risk
+        safer = point
+      }
+    }
+    if (here - lowest > .05) {
+      candidates.push({
+        action: { type: 'EXPLORE', actorId, target: safer },
+        utility: .18 + caution * (here - lowest) + here * .85 - fatigue * .45,
+        reasons: ['fire'],
+      })
+    }
   }
 
   const temperature = Math.max(.07, .18 + .15 * curiosity + .08 * riskTolerance
