@@ -66,14 +66,16 @@ test('water animates and respects reduced-motion settings', async ({ page }) => 
   await page.goto('/')
   const canvas = page.locator('canvas')
   await expect(canvas).toHaveAttribute('tabindex', '0')
-  const water = await canvas.screenshot()
-  await expect.poll(async () => (await canvas.screenshot()).equals(water)).toBe(false)
+  // Capture the sea without the time display layered on top of the canvas.
+  const sea = () => page.screenshot({ clip: { x: 570, y: 120, width: 560, height: 420 } })
+  const water = await sea()
+  await expect.poll(async () => (await sea()).equals(water)).toBe(false)
 
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await expect.poll(async () => {
-    const first = await canvas.screenshot()
-    const second = await canvas.screenshot()
-    const third = await canvas.screenshot()
+    const first = await sea()
+    const second = await sea()
+    const third = await sea()
     return first.equals(second) && second.equals(third)
   }).toBe(true)
 })

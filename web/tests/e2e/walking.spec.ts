@@ -27,9 +27,10 @@ test('residents visibly move between departure and arrival snapshots', async ({ 
   await expect.poll(() => world?.people.some((person) => person.walk)).toBe(true)
   const departure = world!
   const resident = departure.people.find((person) => person.walk)!
-  const first = await canvas.screenshot()
+  const landscape = () => page.screenshot({ clip: { x: 365, y: 95, width: 410, height: 365 } })
+  const first = await landscape()
   await expect.poll(async () => {
-    const next = await canvas.screenshot()
+    const next = await landscape()
     return !next.equals(first) && world?.tick === departure.tick
   }, { timeout: 1500 }).toBe(true)
   expect(world?.people.find(({ id }) => id === resident.id)?.position).toEqual(resident.position)

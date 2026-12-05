@@ -45,6 +45,7 @@ test('short timer pauses and resumes after a reload independently of island spee
 })
 
 test('Pomodoro advances through editable focus and break periods', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.clock.install({ time: new Date('2026-12-05T12:00:00Z') })
   await page.goto('/')
   await chooseClock(page, '뽀모도로')

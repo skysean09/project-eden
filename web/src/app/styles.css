@@ -43,7 +43,7 @@ body { margin: 0; }
   max-width: 100%;
   pointer-events: none;
 }
-.clock-panel :is(button, input, select, .clock-menu-pages) { pointer-events: auto; }
+.clock-panel :is(button, input, select, label, .clock-menu-pages) { pointer-events: auto; }
 .clock-date { color: #b3d0c4; margin: 0 0 .6rem; font-size: clamp(.85rem, 1.3vw, 1.1rem); }
 .clock-time {
   display: inline-block;
