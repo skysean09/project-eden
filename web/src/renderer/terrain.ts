@@ -1,3 +1,4 @@
+import { elevationOffset } from '../domain/world/environment'
 import { BufferGeometry, Color, Float32BufferAttribute, Vector3 } from 'three'
 
 const sectors = 36
@@ -7,13 +8,13 @@ const sand = ['#ebcc9f', '#e3bb90', '#e9d6ad']
 const shore = ['#7db9a9', '#93c7ad', '#a0c6ac']
 const shallows = ['#47958f', '#519e96', '#5ba99c']
 
-export function groundHeight(x: number, z: number) {
+export function groundHeight(x: number, z: number, west = 0, east = 0) {
   const ridge = 0.93 * Math.exp(-((x + 2.5) ** 2 / 4 + (z + 1.15) ** 2 / 2.1))
   const hill = 0.55 * Math.exp(-((x - 2.35) ** 2 / 2 + (z + 1.25) ** 2 / 2))
-  return 0.39 + ridge + hill + 0.09 * Math.sin(x * 1.6 + z * 1.2)
+  return 0.39 + ridge + hill + 0.09 * Math.sin(x * 1.6 + z * 1.2) + ((west || east) ? elevationOffset({ x, z }, west, east) : 0)
 }
 
-function terrainPoint(ring: number, index: number) {
+function terrainPoint(ring: number, index: number, west: number, east: number) {
   const stagger = ring % 2 === 0 ? .32 : 0
   const angle = (index % sectors + stagger) * Math.PI * 2 / sectors
   const outline = 1 + .075 * Math.sin(angle * 3 + 1) + .045 * Math.cos(angle * 5 - .4)
@@ -21,11 +22,11 @@ function terrainPoint(ring: number, index: number) {
   const radius = rings[ring] * outline
   const x = 5.35 * radius * Math.cos(angle)
   const z = 3.7 * radius * Math.sin(angle)
-  const height = ring < 4 ? groundHeight(x, z) : [0.31, 0.12, -0.035, -0.05][ring - 4]
+  const height = ring < 4 ? groundHeight(x, z, west, east) : [0.31, 0.12, -0.035, -0.05][ring - 4]
   return new Vector3(x, height, z)
 }
 
-export function makeTerrain() {
+export function makeTerrain(west: number, east: number) {
   const positions: number[] = []
   const colors: number[] = []
 
@@ -40,12 +41,12 @@ export function makeTerrain() {
   for (let ring = 1; ring < rings.length; ring++) {
     const palette = ring <= 4 ? meadow : ring === 5 ? sand : ring === 6 ? shore : shallows
     for (let i = 0; i < sectors; i++) {
-      const inner = terrainPoint(ring - 1, i)
-      const outer = terrainPoint(ring, i)
-      const nextOuter = terrainPoint(ring, i + 1)
+      const inner = terrainPoint(ring - 1, i, west, east)
+      const outer = terrainPoint(ring, i, west, east)
+      const nextOuter = terrainPoint(ring, i + 1, west, east)
       triangle(inner, nextOuter, outer, palette, i * 13 + ring + Math.floor(i / 4))
       if (ring > 1) {
-        triangle(inner, terrainPoint(ring - 1, i + 1), nextOuter, palette, i * 7 + ring + Math.floor(i / 4) + 1)
+        triangle(inner, terrainPoint(ring - 1, i + 1, west, east), nextOuter, palette, i * 7 + ring + Math.floor(i / 4) + 1)
       }
     }
   }

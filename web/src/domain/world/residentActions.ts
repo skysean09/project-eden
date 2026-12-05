@@ -1,5 +1,6 @@
 import { unitInterval } from '../agents/person'
-import { planWalk, type Walk } from '../agents/walking'
+import type { Walk } from '../agents/walking'
+import { planLandWalk } from './divine'
 import type { ResidentAction, ActionFailure } from '../decisions/types'
 import { distance, FOOD_REACH, observeFood } from './food'
 import type { WorldState } from './world'
@@ -70,7 +71,7 @@ export function executeResidentAction(world: WorldState, action: ResidentAction)
       updatedPerson = { ...person, needs: { ...person.needs, fatigue: unitInterval(person.needs.fatigue - .23) } }
       break
     case 'EXPLORE': {
-      const path = planWalk(person.position, action.target)
+      const path = planLandWalk(person.position, action.target, world.environment)
       if (!path) return { ok: false, reason: 'UNSAFE_DESTINATION' }
       const walk = { startTick: world.tick, path }
       return {

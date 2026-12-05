@@ -1,3 +1,4 @@
+import { serializeWorld } from '../domain/world/checkpoint'
 import type { WorldState } from '../domain/world/world'
 import { loadSaves, makeSave, SaveConflict, type SaveBackend, type ValidSave } from '../persistence/saves'
 
@@ -60,7 +61,8 @@ export function createSaveController(backend: SaveBackend, update: (status: Save
   function save(world: WorldState): Promise<boolean> {
     if (pending) return pending
     if (!writable) return Promise.resolve(false)
-    if (!repair && revision > 0 && latest?.world.worldId === world.worldId && latest.world.tick === world.tick) {
+    if (!repair && revision > 0 && latest?.world.worldId === world.worldId && latest.world.tick === world.tick
+      && serializeWorld(latest.world) === serializeWorld(world)) {
       return Promise.resolve(true)
     }
     pending = commit(world).finally(() => {

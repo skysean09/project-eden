@@ -6,6 +6,7 @@ import type { PersonId } from '../domain/agents/person'
 import { useCloudAccount } from './useCloudAccount'
 import { useSimulation } from './useSimulation'
 import { WorldSpeed } from '../ui/WorldSpeed'
+import { DivineTools } from '../ui/DivineTools'
 import { IslandBoundary } from './IslandBoundary'
 
 const Island = lazy(() => import('../renderer/Island'))
@@ -17,7 +18,7 @@ export function App() {
 }
 
 function IslandGame({ account }: { account: ReturnType<typeof useCloudAccount> }) {
-  const { snapshot, error, send, retry, saveStatus, save } = useSimulation(account.backend)
+  const { snapshot, error, send, retry, saveStatus, editNotice, save } = useSimulation(account.backend)
   const [menuOpen, setMenuOpen] = useState(false)
   const [selectedId, setSelectedId] = useState<PersonId | null>(null)
   return (
@@ -51,6 +52,7 @@ function IslandGame({ account }: { account: ReturnType<typeof useCloudAccount> }
               )}
             </>
           )}
+          {snapshot && <DivineTools world={snapshot.world} send={send} notice={editNotice} />}
           {snapshot && <ResidentInspector world={snapshot.world} selectedId={selectedId} onSelect={setSelectedId} />}
           <ControlsGuide />
         </div>
@@ -60,6 +62,7 @@ function IslandGame({ account }: { account: ReturnType<typeof useCloudAccount> }
         <IslandBoundary>
           <Suspense fallback={<p className="scene-status" role="status">섬을 불러오는 중…</p>}>
             <Island
+              world={snapshot?.world}
               people={snapshot?.world.people ?? []}
               selectedId={menuOpen ? selectedId : null}
               menuOpen={menuOpen}

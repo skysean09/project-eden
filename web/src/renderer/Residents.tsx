@@ -13,12 +13,14 @@ interface ResidentFiguresProps {
   selectedId: PersonId | null
   speed: number
   paused: boolean
+  west: number
+  east: number
   onSelect: (id: PersonId) => void
 }
 
 type FigureProps = Omit<ResidentFiguresProps, 'people'> & { person: Person; color: string }
 
-function Figure({ person, color, selectedId, speed, paused, onSelect }: FigureProps) {
+function Figure({ person, color, selectedId, speed, paused, west, east, onSelect }: FigureProps) {
   const figure = useRef<Group>(null)
   const upper = useRef<Group>(null)
   const left = useRef<Mesh>(null)
@@ -59,7 +61,7 @@ function Figure({ person, color, selectedId, speed, paused, onSelect }: FigurePr
       if (!paused && !document.hidden && playback.current.progress < .995) invalidate()
     }
 
-    figure.current.position.set(position.x, groundHeight(position.x, position.z) - .02, position.z)
+    figure.current.position.set(position.x, groundHeight(position.x, position.z, west, east) - .02, position.z)
     upper.current.position.y = bob
     left.current.rotation.x = swing
     right.current.rotation.x = -swing
@@ -68,7 +70,7 @@ function Figure({ person, color, selectedId, speed, paused, onSelect }: FigurePr
   return (
     <group
       ref={figure}
-      position={[x, groundHeight(x, z) - .02, z]}
+      position={[x, groundHeight(x, z, west, east) - .02, z]}
       onClick={(event) => {
         if (event.button !== 0 || event.delta > 4) return
         event.stopPropagation()
@@ -114,6 +116,7 @@ export const Residents = memo(function Residents({ people, ...props }: ResidentF
 }, (previous, next) =>
   previous.selectedId === next.selectedId && previous.onSelect === next.onSelect
   && previous.speed === next.speed && previous.paused === next.paused
+  && previous.west === next.west && previous.east === next.east
   && previous.people.length === next.people.length
   && previous.people.every((person, index) => {
     const updated = next.people[index]

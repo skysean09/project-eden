@@ -3,6 +3,8 @@ import { seedStream } from '../base/random'
 import { createFounders, unitInterval, type Person } from '../agents/person'
 import { runResidentDecisions } from '../decisions/runHour'
 import { completeWalks, type ResidentActionEvent, type ResidentActionFailed, type MovementStarted } from './residentActions'
+import { createEnvironment, tickLand, type Environment } from './environment'
+import type { DivineEvent } from './divine'
 import { createLedger, observeFood, type ResourceLedger } from './food'
 
 export const MINUTES_PER_HOUR = 60
@@ -10,8 +12,9 @@ export const HOURS_PER_DAY = 24
 export const MILLIS_PER_WORLD_HOUR = 60_000 / HOURS_PER_DAY
 
 export interface WorldState {
-  readonly schemaVersion: 4
-  readonly definitionVersion: 'm06'
+  readonly schemaVersion: 5
+  readonly definitionVersion: 'v02'
+  readonly environment: Environment
   readonly worldId: WorldId
   readonly seed: string
   readonly tick: number
@@ -26,8 +29,9 @@ export function createWorld(seed: string): WorldState {
   const worldId = worldIdFor(seed)
   const resourceLedger = createLedger(worldId)
   return {
-    schemaVersion: 4,
-    definitionVersion: 'm06',
+    schemaVersion: 5,
+    definitionVersion: 'v02',
+    environment: createEnvironment(),
     worldId,
     seed,
     tick: 0,
@@ -45,20 +49,35 @@ export interface WorldHourTick {
   readonly simTimeMinutes: number
 }
 
-export type WorldEvent = WorldHourTick | ResidentActionEvent | ResidentActionFailed | MovementStarted
+export type WorldEvent = WorldHourTick | ResidentActionEvent | ResidentActionFailed | MovementStarted | DivineEvent
 
 export function advanceWorldHour(world: WorldState): { state: WorldState; event: WorldHourTick; events: WorldEvent[] } {
   const tick = world.tick + 1
   const simTimeMinutes = world.simTimeMinutes + MINUTES_PER_HOUR
 
-  const arrivals = completeWalks({ ...world, tick, simTimeMinutes })
-  const people = arrivals.state.people.map((person) => observeFood({
-    ...person,
-    needs: {
-      hunger: unitInterval(person.needs.hunger + .018),
-      fatigue: unitInterval(person.needs.fatigue + .012),
-    },
-  }, world.resourceLedger, simTimeMinutes))
+  const west = tickLand(world.environment.west, tick)
+  const east = tickLand(world.environment.east, tick)
+  let grownFood = world.environment.grownFood
+  const foodPatches = world.resourceLedger.foodPatches.map((patch) => {
+    const land = patch.position.x < 0 ? west : east
+    if (tick % 2 || land.moisture < 62 || patch.units >= 24) return patch
+    grownFood += 1
+    return { ...patch, units: patch.units + 1 }
+  })
+  const resourceLedger = { ...world.resourceLedger, foodPatches }
+  const environment = { west, east, grownFood }
+  const arrivals = completeWalks({ ...world, tick, simTimeMinutes, environment, resourceLedger })
+  const people = arrivals.state.people.map((person) => {
+    const land = person.position.x < 0 ? west : east
+    const wet = tick <= land.rainUntil
+    return observeFood({
+      ...person,
+      needs: {
+        hunger: unitInterval(person.needs.hunger + .018),
+        fatigue: unitInterval(person.needs.fatigue + (wet ? .043 : .012)),
+      },
+    }, resourceLedger, simTimeMinutes)
+  })
   const { state, events } = runResidentDecisions({ ...arrivals.state, people })
   const event: WorldHourTick = { type: 'WORLD_HOUR_TICK', tick, simTimeMinutes }
   return { state, event, events: [event, ...arrivals.events, ...events] }

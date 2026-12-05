@@ -19,6 +19,7 @@ interface Controls {
 export function useSimulation(backend: SaveBackend) {
   const [snapshot, setSnapshot] = useState<WorldSnapshot | null>(null)
   const [error, setError] = useState(false)
+  const [editNotice, setEditNotice] = useState('')
   const [attempt, setAttempt] = useState(0)
   const [saveStatus, setSaveStatus] = useState<SaveStatus>({ busy: false })
   const controls = useRef<Controls | null>(null)
@@ -29,6 +30,7 @@ export function useSimulation(backend: SaveBackend) {
     let latest: WorldSnapshot | null = null
     let timer: number | undefined
     let messageId = 0
+    let saveEditAt: number | null = null
     let latestSequence = 0
     let worldId = worldIdFor(DEFAULT_WORLD_SEED)
     const saves = createSaveController(backend, (status) => { if (active) setSaveStatus(status) })
@@ -75,14 +77,26 @@ export function useSimulation(backend: SaveBackend) {
       worker.onmessage = ({ data }: MessageEvent<WorkerResponse>) => {
         if (data.protocolVersion !== PROTOCOL_VERSION || data.sequence <= latestSequence) return
         if (data.type === 'COMMAND_REJECTED') {
-          if (data.payload.reason !== 'STEP_REQUIRES_USER_PAUSE') fail()
+          latestSequence = data.sequence
+          const { reason } = data.payload
+          if (reason === 'EDIT_LIMIT') setEditNotice('이 구역에는 같은 조작을 더 할 수 없어요.')
+          else if (reason === 'EDIT_BLOCKED') setEditNotice('주민이나 이동 경로가 있어요. 잠시 뒤 다시 시도해 보세요.')
+          else if (reason !== 'STEP_REQUIRES_USER_PAUSE') fail()
           return
         }
         if (data.worldId !== worldId) return
         latestSequence = data.sequence
+        if (data.type === 'COMMAND_COMMITTED' && data.payload.events.some(({ type }) => type === 'DIVINE_EDITED')) {
+          setEditNotice('')
+          saveEditAt = data.messageId
+        }
         if (data.type === 'SNAPSHOT') {
           latest = data.payload
           setSnapshot(latest)
+          if (saveEditAt !== null && saveEditAt === data.messageId) {
+            saveEditAt = null
+            void saves.save(latest.world).then((saved) => { if (active && saved) autosave() })
+          }
         }
       }
       worker.onerror = fail
@@ -117,7 +131,7 @@ export function useSimulation(backend: SaveBackend) {
   }
 
   return {
-    snapshot, error, saveStatus, retry,
+    snapshot, error, saveStatus, editNotice, retry,
     send: (action: Command) => controls.current?.send(action),
     save: () => controls.current?.save(),
   }

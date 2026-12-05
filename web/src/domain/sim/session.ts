@@ -1,3 +1,5 @@
+import { applyDivine } from '../world/divine'
+import { SIDES, TOOLS } from '../world/environment'
 import {
   PROTOCOL_VERSION,
   SIMULATION_SPEEDS,
@@ -80,6 +82,15 @@ export class SimulationSession {
         if (payload.type === 'PAUSE') this.pausedBy.add(reason)
         else this.pausedBy.delete(reason)
         return this.commit(messageId, [])
+      }
+      case 'DIVINE_EDIT': {
+        const side = SIDES.find((option) => 'side' in payload && payload.side === option)
+        const tool = TOOLS.find((option) => 'tool' in payload && payload.tool === option)
+        if (!side || !tool) return this.reject(messageId, 'INVALID_COMMAND')
+        const result = applyDivine(this.world, side, tool)
+        if ('reason' in result) return this.reject(messageId, result.reason)
+        this.world = result.state
+        return this.commit(messageId, [result.event])
       }
       case 'SET_SPEED': {
         const speed = SIMULATION_SPEEDS.find((option) => 'speed' in payload && option === payload.speed)

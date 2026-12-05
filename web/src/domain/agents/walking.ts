@@ -66,12 +66,12 @@ const corners = obstacles.flatMap(({ left, right, top, bottom }) => [
   { x: right, z: top }, { x: right, z: bottom },
 ]).filter((point) => inSettlement(point) && !obstacles.some((box) => inside(point, box)))
 
-export function planWalk(from: Position, to: Position): Position[] | null {
+export function planWalk(from: Position, to: Position, allowsSegment: (from: Position, to: Position) => boolean = () => true): Position[] | null {
   const direct = distance(from, to)
   if (!inSettlement(from) || !inSettlement(to) || direct < epsilon
     || direct > MAX_WALK_STEP + epsilon || obstacles.some((box) => inside(to, box))) return null
   // Old checkpoints may place a resident within scenery. The first leg may lead out of it.
-  if (clear(from, to, true)) return [from, to]
+  if (clear(from, to, true) && allowsSegment(from, to)) return [from, to]
 
   const maxLength = MAX_WALK_STEP * 2
   const points = [from, to, ...corners.filter((point) => distance(from, point) + distance(point, to) <= maxLength)]
@@ -94,7 +94,7 @@ export function planWalk(from: Position, to: Position): Position[] | null {
     for (let next = 1; next < points.length; next++) {
       if (visited.has(next)) continue
       const cost = costs[best] + distance(points[best], points[next])
-      if (cost < costs[next] && clear(points[best], points[next], best === 0)) {
+      if (cost < costs[next] && clear(points[best], points[next], best === 0) && allowsSegment(points[best], points[next])) {
         costs[next] = cost
         previous[next] = best
       }

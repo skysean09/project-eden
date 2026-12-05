@@ -4,13 +4,16 @@ import { groundHeight, makeTerrain } from './terrain'
 import { IslandCamera } from './IslandCamera'
 import { cottages, rocks, trees } from '../domain/world/islandLayout'
 import { Water } from './Water'
+import { isRaining, plots } from '../domain/world/environment'
+import type { WorldState } from '../domain/world/world'
+import { Rain } from './Rain'
 import { Residents } from './Residents'
 import type { Person, PersonId } from '../domain/agents/person'
 
-function Tree({ x, z, scale, index }: { x: number; z: number; scale: number; index: number }) {
+function Tree({ x, y, z, scale, index }: { x: number; y: number; z: number; scale: number; index: number }) {
   const palette = ['#427964', '#568c70', '#709b72', '#9da974']
   return (
-    <group position={[x, groundHeight(x, z) - .07, z]} scale={scale} rotation-y={index * .61}>
+    <group position={[x, y - .07, z]} scale={scale} rotation-y={index * .61}>
       <mesh position-y={.23}>
         <cylinderGeometry args={[.057, .082, .53, 5]} />
         <meshStandardMaterial color="#8d6b54" flatShading />
@@ -27,9 +30,9 @@ function Tree({ x, z, scale, index }: { x: number; z: number; scale: number; ind
   )
 }
 
-function Cottage({ x, z, rotation, roof }: { x: number; z: number; rotation: number; roof: string }) {
+function Cottage({ x, y, z, rotation, roof }: { x: number; y: number; z: number; rotation: number; roof: string }) {
   return (
-    <group position={[x, groundHeight(x, z) - .07, z]} rotation-y={rotation}>
+    <group position={[x, y - .07, z]} rotation-y={rotation}>
       <mesh position-y={.19}>
         <boxGeometry args={[.67, .46, .53]} />
         <meshStandardMaterial color="#efcfa2" />
@@ -50,8 +53,8 @@ function Cottage({ x, z, rotation, roof }: { x: number; z: number; rotation: num
   )
 }
 
-function Terrain() {
-  const geometry = useMemo(() => makeTerrain(), [])
+function Terrain({ west, east }: { west: number; east: number }) {
+  const geometry = useMemo(() => makeTerrain(west, east), [west, east])
   useEffect(() => () => geometry.dispose(), [geometry])
 
   return (
@@ -61,28 +64,33 @@ function Terrain() {
   )
 }
 
-const View = memo(function View() {
+const View = memo(function View({ west, east, westTree, eastTree }: {
+  west: number; east: number; westTree: number; eastTree: number
+}) {
+  const height = (x: number, z: number) => groundHeight(x, z, west, east)
   return (
     <>
       <hemisphereLight args={['#fff1d6', '#77938d', 2.15]} />
       <directionalLight position={[-4, 9, 4]} intensity={2.15} color="#ffe1b9" />
       <directionalLight position={[6, 3, -2]} intensity={.65} color="#aff1e8" />
       <Water />
-      <Terrain />
-      {trees.map(([x, z, scale], index) => <Tree key={x} x={x} z={z} scale={scale} index={index} />)}
-      {cottages.map(([x, z, rotation, roof]) => <Cottage key={x} x={x} z={z} rotation={rotation} roof={roof} />)}
+      <Terrain west={west} east={east} />
+      {westTree > 0 && <Tree {...plots.west} y={height(plots.west.x, plots.west.z)} scale={.31 + westTree * .15} index={4} />}
+      {eastTree > 0 && <Tree {...plots.east} y={height(plots.east.x, plots.east.z)} scale={.31 + eastTree * .15} index={5} />}
+      {trees.map(([x, z, scale], index) => <Tree key={x} x={x} y={height(x, z)} z={z} scale={scale} index={index} />)}
+      {cottages.map(([x, z, rotation, roof]) => <Cottage key={x} x={x} y={height(x, z)} z={z} rotation={rotation} roof={roof} />)}
       {Array.from({ length: 12 }, (_, index) => {
         const z = .68 + index * .19
         const x = -.4 + .52 * Math.sin(index * .19)
         return (
-          <mesh key={index} position={[x, groundHeight(x, z) - .018, z]} rotation={[-Math.PI / 2, 0, index * .3]} scale={[1.25, .66, 1]}>
+          <mesh key={index} position={[x, height(x, z) - .018, z]} rotation={[-Math.PI / 2, 0, index * .3]} scale={[1.25, .66, 1]}>
             <circleGeometry args={[.126, 6]} />
             <meshStandardMaterial color="#d8c59a" />
           </mesh>
         )
       })}
       {rocks.map(([x, z], index) => (
-        <mesh key={x} position={[x, groundHeight(x, z) - .05, z]} rotation-y={index * .6} scale={[.29, .21, .22]}>
+        <mesh key={x} position={[x, height(x, z) - .05, z]} rotation-y={index * .6} scale={[.29, .21, .22]}>
           <dodecahedronGeometry args={[1, 0]} />
           <meshStandardMaterial color="#a6aca0" flatShading />
         </mesh>
@@ -92,6 +100,7 @@ const View = memo(function View() {
 })
 
 interface IslandProps {
+  world?: WorldState
   people: readonly Person[]
   selectedId: PersonId | null
   menuOpen: boolean
@@ -100,9 +109,14 @@ interface IslandProps {
   onSelect: (id: PersonId) => void
 }
 
-export default function Island({ people, selectedId, menuOpen, speed, paused, onSelect }: IslandProps) {
+export default function Island({ world, people, selectedId, menuOpen, speed, paused, onSelect }: IslandProps) {
   const reset = useRef<(() => void) | null>(null)
   const [contextLost, setContextLost] = useState(false)
+
+  const west = world?.environment.west
+  const east = world?.environment.east
+  const westHeight = west?.elevation ?? 0
+  const eastHeight = east?.elevation ?? 0
 
   if (contextLost) {
     throw new Error('WebGL context lost')
@@ -123,8 +137,10 @@ export default function Island({ people, selectedId, menuOpen, speed, paused, on
         fallback={<p className="scene-status" role="status">이 브라우저에서 3D 캔버스를 사용할 수 없어요.</p>}
       >
         <IslandCamera resetRef={reset} />
-        <View />
-        <Residents people={people} selectedId={selectedId} speed={speed} paused={paused} onSelect={onSelect} />
+        <View west={westHeight} east={eastHeight} westTree={west?.tree ?? 0} eastTree={east?.tree ?? 0} />
+        {world && west && isRaining(west, world.tick) && <Rain side="west" />}
+        {world && east && isRaining(east, world.tick) && <Rain side="east" />}
+        <Residents west={westHeight} east={eastHeight} people={people} selectedId={selectedId} speed={speed} paused={paused} onSelect={onSelect} />
       </Canvas>
       {menuOpen && <button className="camera-reset" type="button" onClick={() => reset.current?.()}>
         기본 시점으로

@@ -1,4 +1,5 @@
-import { planWalk } from '../agents/walking'
+import { createEnvironment, validEnvironment } from './environment'
+import { planLandWalk } from './divine'
 import type { Position } from '../agents/person'
 import { PULSE_TRAIT_IDS } from '../agents/person'
 import { worldIdFor } from '../base/ids'
@@ -104,8 +105,11 @@ export function restoreWorld(checkpoint: unknown, seed: string): WorldState | nu
   }
   const legacyResidents = raw.schemaVersion === 2 && raw.definitionVersion === 'm04'
   const previousResidents = raw.schemaVersion === 3 && raw.definitionVersion === 'm05'
-  const currentResidents = raw.schemaVersion === 4 && raw.definitionVersion === 'm06'
-  if ((!legacyResidents && !previousResidents && !currentResidents)
+  const walkers = raw.schemaVersion === 4 && raw.definitionVersion === 'm06'
+  const currentResidents = raw.schemaVersion === 5 && raw.definitionVersion === 'v02'
+  const environment = currentResidents ? raw.environment : createEnvironment()
+  if (!validEnvironment(environment)) return null
+  if ((!legacyResidents && !previousResidents && !walkers && !currentResidents)
     || !record(raw.resourceLedger) || !natural(raw.resourceLedger.consumedFoodUnits)
     || !Array.isArray(raw.resourceLedger.foodPatches) || !Array.isArray(raw.people)
     || raw.people.length !== 7) return null
@@ -138,11 +142,11 @@ export function restoreWorld(checkpoint: unknown, seed: string): WorldState | nu
     const trace = person.decisionTrace as { outcome?: { walking?: true }; considered?: { action: { target?: Position } }[]; chosenIndex?: number }
     if (person.walk !== undefined) {
       const walk = person.walk
-      if (!currentResidents || !record(walk) || walk.startTick !== raw.tick
+      if ((!currentResidents && !walkers) || !record(walk) || walk.startTick !== raw.tick
         || !Array.isArray(walk.path) || walk.path.length < 2 || walk.path.length > 30
         || !walk.path.every(validPosition) || !trace.outcome?.walking) return null
       const target = trace.considered?.[trace.chosenIndex ?? -1]?.action.target
-      const expected = target && planWalk(person.position, target)
+      const expected = target && planLandWalk(person.position, target, environment)
       if (!expected || expected.length !== walk.path.length) return null
       for (const [index, point] of expected.entries()) {
         if (point.x !== walk.path[index].x || point.z !== walk.path[index].z) return null
@@ -161,6 +165,6 @@ export function restoreWorld(checkpoint: unknown, seed: string): WorldState | nu
     units += person.foodUnits
   }
 
-  if (units !== INITIAL_FOOD_UNITS) return null
-  return { ...raw, schemaVersion: 4, definitionVersion: 'm06' } as unknown as WorldState
+  if (units !== INITIAL_FOOD_UNITS + environment.grownFood) return null
+  return { ...raw, schemaVersion: 5, definitionVersion: 'v02', environment } as unknown as WorldState
 }
