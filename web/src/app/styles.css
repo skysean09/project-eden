@@ -34,8 +34,8 @@ body { margin: 0; }
 }
 
 .brand { position: absolute; z-index: 1; pointer-events: none; top: clamp(1rem, 5vh, 3.5rem); left: clamp(1.25rem, 6.5vw, 7rem); }
-.brand h1 { font-size: clamp(1.2rem, 2vw, 1.75rem); font-weight: normal; margin: 0; }
-.brand p { margin: .35rem 0 0; font-size: .8rem; color: #a7c5bc; letter-spacing: .12em; }
+.brand h1 { font-size: clamp(1.2rem, 2vw, 1.75rem); font-weight: normal; letter-spacing: .04em; margin: 0; }
+.brand p { margin: .35rem 0 0; font-size: .8rem; color: #a7c5bc; letter-spacing: .16em; }
 .clock-panel {
   position: relative;
   z-index: 1;
