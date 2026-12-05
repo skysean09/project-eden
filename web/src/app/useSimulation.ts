@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { worldIdFor } from '../domain/base/ids'
-import type { ValidSave } from '../persistence/saves'
+import type { SaveBackend, ValidSave } from '../persistence/saves'
 import {
   DEFAULT_WORLD_SEED,
   PROTOCOL_VERSION,
@@ -19,7 +19,7 @@ interface Controls {
   recover: () => Promise<boolean>
 }
 
-export function useSimulation() {
+export function useSimulation(backend: SaveBackend) {
   const [snapshot, setSnapshot] = useState<WorldSnapshot | null>(null)
   const [error, setError] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -35,7 +35,7 @@ export function useSimulation() {
     let messageId = 0
     let latestSequence = 0
     let worldId = worldIdFor(DEFAULT_WORLD_SEED)
-    const saves = createSaveController((status) => { if (active) setSaveStatus(status) })
+    const saves = createSaveController(backend, (status) => { if (active) setSaveStatus(status) })
 
     function command(payload: Command) {
       const message: WorkerRequest = { type: 'COMMAND', protocolVersion: PROTOCOL_VERSION, messageId: ++messageId, worldId, payload }
@@ -129,7 +129,7 @@ export function useSimulation() {
       active = false
       stop()
     }
-  }, [attempt])
+  }, [attempt, backend])
 
   function retry() {
     setSnapshot(null)

@@ -2,6 +2,12 @@
 
 첫 화면에는 현지 날짜·시각과 파스텔 로우폴리 3D 섬이 표시됩니다. 데스크톱에서는 시계를 왼쪽에 두고, 좁은 창에서는 섬 위에 배치합니다.
 
+## Google 계정 자동 저장
+
+Google 로그인이 켜지면 **Google로 로그인**을 눌러 계정으로 섬을 자동 저장할 수 있습니다. 이미 계정에 저장한 섬이 있으면 이어서 시작합니다. 새 계정에는 로그인할 때 이 브라우저에 저장한 섬을 이어받습니다.
+
+서비스 설정은 [Google 로그인 안내](https://supabase.com/docs/guides/auth/social-sign-in/auth-google)를 따릅니다. Google Cloud의 웹 OAuth 클라이언트에 Supabase 콜백 `https://jevqwqdyfmzulyrdcwzi.supabase.co/auth/v1/callback`을 등록합니다. Client ID와 Client Secret은 Supabase의 Google 제공자 설정에 입력하고, Supabase Site URL과 허용 리디렉션 URL에는 `https://skysean09.github.io/project-eden/`을 등록합니다. 저장 테이블과 계정별 권한은 `supabase/account-saves.sql`에 있습니다.
+
 ## M07 섬 저장
 
 시계 아래 **저장**을 열어 수동 저장, JSON 파일 다운로드와 불러오기, 이전 저장 복구를 사용할 수 있습니다. 탭이 열려 있고 진행이 바뀌면 5초마다 자동으로 이 브라우저에 저장합니다. 탭을 숨길 때도 저장을 시도하며, 즉시 닫기 전의 최신 진행을 남기려면 **지금 저장**이 완료됐는지 확인하세요.

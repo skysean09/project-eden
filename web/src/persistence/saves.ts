@@ -15,10 +15,15 @@ interface SaveFile {
   checksum: string
 }
 
-interface SaveSlots {
+export interface SaveSlots {
   revision: number
   current: SaveFile
   previous?: SaveFile
+}
+
+export interface SaveBackend {
+  read: () => Promise<SaveSlots | undefined>
+  write: (expectedRevision: number, next: SaveSlots) => Promise<void>
 }
 
 export interface ValidSave {
@@ -81,7 +86,7 @@ function openDatabase() {
   })
 }
 
-async function readSlots(): Promise<SaveSlots | undefined> {
+async function readLocalSlots(): Promise<SaveSlots | undefined> {
   const database = await openDatabase()
   try {
     return await new Promise<SaveSlots | undefined>((resolve, reject) => {
@@ -95,8 +100,8 @@ async function readSlots(): Promise<SaveSlots | undefined> {
   }
 }
 
-export async function loadSaves() {
-  const slots = await readSlots()
+export async function loadSaves(backend: SaveBackend) {
+  const slots = await backend.read()
   const [current, previous] = await Promise.all([
     validateSave(slots?.current),
     validateSave(slots?.previous),
@@ -112,9 +117,8 @@ export async function loadSaves() {
 
 export class SaveConflict extends Error {}
 
-export async function commitSave(expectedRevision: number, next: ValidSave, previous: ValidSave | null) {
+async function writeLocalSlots(expectedRevision: number, next: SaveSlots) {
   const database = await openDatabase()
-  const revision = expectedRevision + 1
   try {
     await new Promise<void>((resolve, reject) => {
       const tx = database.transaction(storeName, 'readwrite')
@@ -127,17 +131,17 @@ export async function commitSave(expectedRevision: number, next: ValidSave, prev
           tx.abort()
           return
         }
-        const slots: SaveSlots = { revision, current: next.file, previous: previous?.file }
-        store.put(slots, slotKey)
+        store.put(next, slotKey)
       }
       tx.oncomplete = () => resolve()
       tx.onabort = () => reject(conflict ? new SaveConflict() : tx.error)
     })
-    return revision
   } finally {
     database.close()
   }
 }
+
+export const localSaves: SaveBackend = { read: readLocalSlots, write: writeLocalSlots }
 
 export function downloadSave(save: ValidSave) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(save.file)], { type: 'application/json' }))

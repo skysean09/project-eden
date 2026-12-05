@@ -2,6 +2,7 @@ import { lazy, Suspense, useState } from 'react'
 import { Clock } from '../ui/Clock'
 import { ResidentInspector } from '../ui/ResidentInspector'
 import type { PersonId } from '../domain/agents/person'
+import { useCloudAccount } from './useCloudAccount'
 import { useSimulation } from './useSimulation'
 import { SaveControls } from '../ui/SaveControls'
 import { WorldSpeed } from '../ui/WorldSpeed'
@@ -10,7 +11,13 @@ import { IslandBoundary } from './IslandBoundary'
 const Island = lazy(() => import('../renderer/Island'))
 
 export function App() {
-  const { snapshot, error, send, retry, saveStatus, save, exportFile, replace, recover } = useSimulation()
+  const account = useCloudAccount()
+  if (!account.ready) return <main className="eden"><p>저장한 섬을 확인하는 중…</p></main>
+  return <IslandGame key={account.userId ?? 'guest'} account={account} />
+}
+
+function IslandGame({ account }: { account: ReturnType<typeof useCloudAccount> }) {
+  const { snapshot, error, send, retry, saveStatus, save, exportFile, replace, recover } = useSimulation(account.backend)
   const [selectedId, setSelectedId] = useState<PersonId | null>(null)
   return (
     <main className="eden">
@@ -21,7 +28,27 @@ export function App() {
       <section className="clock-panel" aria-label="현지 시각">
         <Clock />
         <WorldSpeed speed={snapshot?.speed ?? null} error={error} send={send} retry={retry} />
-        <SaveControls status={saveStatus} ready={!!snapshot && !error} save={save} exportFile={exportFile} replace={replace} recover={recover} />
+        {account.userId ? (
+          <div className="save-controls">
+            <p>{saveStatus.message ?? (saveStatus.savedAt ? 'Google 계정에 자동 저장됐어요.' : 'Google 계정으로 연결됐어요.')}</p>
+            <div className="save-actions">
+              <button type="button" disabled={saveStatus.busy} onClick={async () => { await save(); await account.signOut() }}>로그아웃</button>
+            </div>
+            {account.message && <p role="status">{account.message}</p>}
+          </div>
+        ) : (
+          <>
+            {account.googleReady && (
+              <div className="save-controls">
+                <div className="save-actions">
+                  <button type="button" disabled={!snapshot || saveStatus.busy} onClick={() => void account.signIn(save)}>Google로 로그인</button>
+                </div>
+                {account.message && <p role="status">{account.message}</p>}
+              </div>
+            )}
+            <SaveControls status={saveStatus} ready={!!snapshot && !error} save={save} exportFile={exportFile} replace={replace} recover={recover} />
+          </>
+        )}
         {snapshot && <ResidentInspector world={snapshot.world} selectedId={selectedId} onSelect={setSelectedId} />}
       </section>
       <section className="island-panel" aria-label="3D 섬">

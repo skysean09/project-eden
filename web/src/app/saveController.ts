@@ -1,5 +1,5 @@
 import type { WorldState } from '../domain/world/world'
-import { commitSave, downloadSave, loadSaves, makeSave, SaveConflict, type ValidSave } from '../persistence/saves'
+import { downloadSave, loadSaves, makeSave, SaveConflict, type SaveBackend, type ValidSave } from '../persistence/saves'
 
 export interface SaveStatus {
   readonly busy: boolean
@@ -8,7 +8,7 @@ export interface SaveStatus {
   readonly message?: string
 }
 
-export function createSaveController(update: (status: SaveStatus) => void) {
+export function createSaveController(backend: SaveBackend, update: (status: SaveStatus) => void) {
   let revision = 0
   let latest: ValidSave | null = null
   let backup: ValidSave | null = null
@@ -25,7 +25,7 @@ export function createSaveController(update: (status: SaveStatus) => void) {
 
   async function start() {
     try {
-      const slots = await loadSaves()
+      const slots = await loadSaves(backend)
       revision = slots.revision
       latest = slots.current
       backup = slots.previous
@@ -49,7 +49,8 @@ export function createSaveController(update: (status: SaveStatus) => void) {
       const current = await makeSave(world)
       const next = replacement ?? current
       const previous = replacement ? current : latest?.file.checkpoint === next.file.checkpoint ? backup : latest
-      revision = await commitSave(revision, next, previous)
+      await backend.write(revision, { revision: revision + 1, current: next.file, previous: previous?.file })
+      revision += 1
       latest = next
       backup = previous
       if (!damaged) warning = undefined
@@ -62,7 +63,7 @@ export function createSaveController(update: (status: SaveStatus) => void) {
     } catch (error) {
       if (error instanceof SaveConflict) {
         writable = false
-        warning = '다른 탭에서 최신 저장을 만들었어요. 새로고침하면 그 저장에서 이어갈 수 있어요.'
+        warning = '다른 탭이나 기기에 더 최근 저장이 있어요. 새로고침하면 그 저장에서 이어갈 수 있어요.'
       } else warning = '저장하지 못했어요. 파일로 내려받아 진행을 남길 수 있어요.'
       return false
     } finally {

@@ -107,5 +107,5 @@ test('a stale tab cannot overwrite the newest stored island', async ({ page, con
   await expect(other.getByText('지금까지의 진행을 저장했어요.')).toBeVisible()
   await page.bringToFront()
   await page.getByRole('button', { name: '지금 저장' }).click()
-  await expect(page.getByText(/다른 탭에서 최신 저장을 만들었어요/)).toBeVisible()
+  await expect(page.getByText(/다른 탭이나 기기에 더 최근 저장이 있어요/)).toBeVisible()
 })
