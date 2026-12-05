@@ -1,11 +1,12 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { ControlsGuide } from '../ui/ControlsGuide'
 import { ClockConsole } from '../ui/ClockConsole'
 import { ResidentInspector } from '../ui/ResidentInspector'
-import type { PersonId } from '../domain/agents/person'
+import type { PersonId, Position } from '../domain/agents/person'
 import { useCloudAccount } from './useCloudAccount'
 import { useSimulation } from './useSimulation'
 import { WorldSpeed } from '../ui/WorldSpeed'
+import type { DivineTool } from '../domain/world/environment'
 import { DivineTools } from '../ui/DivineTools'
 import { IslandBoundary } from './IslandBoundary'
 
@@ -18,9 +19,23 @@ export function App() {
 }
 
 function IslandGame({ account }: { account: ReturnType<typeof useCloudAccount> }) {
-  const { snapshot, error, send, retry, saveStatus, editNotice, save } = useSimulation(account.backend)
+  const { snapshot, error, send, retry, saveStatus, editNotice, strikes, save } = useSimulation(account.backend)
   const [menuOpen, setMenuOpen] = useState(false)
   const [selectedId, setSelectedId] = useState<PersonId | null>(null)
+  const [tool, setTool] = useState<DivineTool | null>(null)
+  function selectTool(next: DivineTool | null) {
+    setTool(next)
+    if (next) setMenuOpen(false)
+  }
+  function paint(points: readonly Position[]) {
+    if (tool) send({ type: 'DIVINE_EDIT', tool, points })
+  }
+  useEffect(() => {
+    if (!tool || menuOpen) return
+    const cancel = (event: KeyboardEvent) => { if (event.key === 'Escape') setTool(null) }
+    window.addEventListener('keydown', cancel)
+    return () => window.removeEventListener('keydown', cancel)
+  }, [tool, menuOpen])
   return (
     <main className="eden">
       <header className="brand">
@@ -52,17 +67,28 @@ function IslandGame({ account }: { account: ReturnType<typeof useCloudAccount> }
               )}
             </>
           )}
-          {snapshot && <DivineTools world={snapshot.world} send={send} notice={editNotice} />}
+          {snapshot && <details className="divine-tools">
+            <summary>신의 손</summary>
+            <DivineTools tool={tool} select={selectTool} />
+          </details>}
           {snapshot && <ResidentInspector world={snapshot.world} selectedId={selectedId} onSelect={setSelectedId} />}
           <ControlsGuide />
         </div>
         {!account.userId && saveStatus.message && <p className="save-notice" role="status">{saveStatus.message}</p>}
       </section>
+      {tool && !menuOpen && <aside className="divine-tools active-brush" aria-label="선택한 신의 손 도구">
+        <p>섬을 클릭하거나 드래그하세요.</p>
+        <DivineTools tool={tool} select={selectTool} />
+        {editNotice && <p role="status">{editNotice}</p>}
+      </aside>}
       <section className="island-panel" aria-label="3D 섬">
         <IslandBoundary>
           <Suspense fallback={<p className="scene-status" role="status">섬을 불러오는 중…</p>}>
             <Island
               world={snapshot?.world}
+              tool={menuOpen ? null : tool}
+              onPaint={paint}
+              strikes={strikes}
               people={snapshot?.world.people ?? []}
               selectedId={menuOpen ? selectedId : null}
               menuOpen={menuOpen}

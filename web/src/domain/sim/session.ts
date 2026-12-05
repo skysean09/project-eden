@@ -1,5 +1,5 @@
-import { applyDivine } from '../world/divine'
-import { SIDES, TOOLS } from '../world/environment'
+import { paintLand } from '../world/divine'
+import { brushKey, brushPosition, TOOLS } from '../world/environment'
 import {
   PROTOCOL_VERSION,
   SIMULATION_SPEEDS,
@@ -84,13 +84,26 @@ export class SimulationSession {
         return this.commit(messageId, [])
       }
       case 'DIVINE_EDIT': {
-        const side = SIDES.find((option) => 'side' in payload && payload.side === option)
         const tool = TOOLS.find((option) => 'tool' in payload && payload.tool === option)
-        if (!side || !tool) return this.reject(messageId, 'INVALID_COMMAND')
-        const result = applyDivine(this.world, side, tool)
-        if ('reason' in result) return this.reject(messageId, result.reason)
-        this.world = result.state
-        return this.commit(messageId, [result.event])
+        const points = 'points' in payload ? payload.points : undefined
+        if (!tool || !Array.isArray(points) || !points.length || points.length > 24 || !points.every(brushPosition)) {
+          return this.reject(messageId, 'INVALID_COMMAND')
+        }
+        const events: WorldEvent[] = []
+        const visited = new Set<string>()
+        let reason: 'EDIT_LIMIT' | 'EDIT_BLOCKED' = 'EDIT_LIMIT'
+        for (const point of points) {
+          const key = brushKey(point)
+          if (visited.has(key)) continue
+          visited.add(key)
+          const result = paintLand(this.world, point, tool)
+          if ('reason' in result) reason = result.reason
+          else {
+            this.world = result.state
+            events.push(result.event)
+          }
+        }
+        return events.length ? this.commit(messageId, events) : this.reject(messageId, reason)
       }
       case 'SET_SPEED': {
         const speed = SIMULATION_SPEEDS.find((option) => 'speed' in payload && option === payload.speed)

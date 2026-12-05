@@ -1,9 +1,9 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import type { ShaderMaterial } from 'three'
-import { plots, type Side } from '../domain/world/environment'
+import type { Position } from '../domain/agents/person'
 
-export function Rain({ side }: { side: Side }) {
+export function Rain({ position, radius = 1.45 }: { position: Position; radius?: number }) {
   const material = useRef<ShaderMaterial>(null)
   const reducedMotion = useRef(false)
   useEffect(() => {
@@ -16,22 +16,23 @@ export function Rain({ side }: { side: Side }) {
   const uniforms = useMemo(() => ({ phase: { value: 0 } }), [])
   const positions = useMemo(() => {
     const points: number[] = []
-    for (let index = 0; index < 100; index++) {
-      const x = ((index * 37) % 101 / 100 - .5) * 4.1
-      const z = ((index * 59) % 103 / 102 - .5) * 4.7
+    for (let index = 0; index < (radius > 2 ? 100 : 42); index++) {
+      const distance = radius * Math.sqrt((index * 37) % 101 / 101)
+      const angle = index * 2.39996
+      const x = distance * Math.cos(angle)
+      const z = distance * Math.sin(angle)
       const y = (index * 29) % 97 / 97 * 3.5
       points.push(x, y, z, x - .08, y - .23, z)
     }
     return new Float32Array(points)
-  }, [])
-  const plot = plots[side]
+  }, [radius])
   useFrame(({ invalidate }, delta) => {
     if (!material.current || document.hidden || reducedMotion.current) return
     uniforms.phase.value = (uniforms.phase.value + Math.min(delta, .1) * 3.4) % 3.5
     invalidate()
   })
   return (
-    <lineSegments position={[plot.x, .59, plot.z - .35]} frustumCulled={false}>
+    <lineSegments position={[position.x, .55, position.z]} frustumCulled={false}>
       <bufferGeometry>
         <bufferAttribute attach="attributes-position" args={[positions, 3]} />
       </bufferGeometry>

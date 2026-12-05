@@ -4,6 +4,7 @@ import type { Group, Mesh } from 'three'
 import type { Person, PersonId } from '../domain/agents/person'
 import { sampleWalk } from '../domain/agents/walking'
 import { MILLIS_PER_WORLD_HOUR } from '../domain/world/world'
+import type { BrushLand } from '../domain/world/environment'
 import { groundHeight } from './terrain'
 
 const colors = ['#c58672', '#82a7a2', '#d2ac67', '#9a8fad', '#749c78', '#6c8eac', '#e1a48b']
@@ -15,12 +16,13 @@ interface ResidentFiguresProps {
   paused: boolean
   west: number
   east: number
+  elevations: readonly Pick<BrushLand, 'position' | 'elevation'>[]
   onSelect: (id: PersonId) => void
 }
 
 type FigureProps = Omit<ResidentFiguresProps, 'people'> & { person: Person; color: string }
 
-function Figure({ person, color, selectedId, speed, paused, west, east, onSelect }: FigureProps) {
+function Figure({ person, color, selectedId, speed, paused, west, east, elevations, onSelect }: FigureProps) {
   const figure = useRef<Group>(null)
   const upper = useRef<Group>(null)
   const left = useRef<Mesh>(null)
@@ -61,7 +63,7 @@ function Figure({ person, color, selectedId, speed, paused, west, east, onSelect
       if (!paused && !document.hidden && playback.current.progress < .995) invalidate()
     }
 
-    figure.current.position.set(position.x, groundHeight(position.x, position.z, west, east) - .02, position.z)
+    figure.current.position.set(position.x, groundHeight(position.x, position.z, west, east, elevations) - .02, position.z)
     upper.current.position.y = bob
     left.current.rotation.x = swing
     right.current.rotation.x = -swing
@@ -70,7 +72,7 @@ function Figure({ person, color, selectedId, speed, paused, west, east, onSelect
   return (
     <group
       ref={figure}
-      position={[x, groundHeight(x, z, west, east) - .02, z]}
+      position={[x, groundHeight(x, z, west, east, elevations) - .02, z]}
       onClick={(event) => {
         if (event.button !== 0 || event.delta > 4) return
         event.stopPropagation()
@@ -116,7 +118,7 @@ export const Residents = memo(function Residents({ people, ...props }: ResidentF
 }, (previous, next) =>
   previous.selectedId === next.selectedId && previous.onSelect === next.onSelect
   && previous.speed === next.speed && previous.paused === next.paused
-  && previous.west === next.west && previous.east === next.east
+  && previous.west === next.west && previous.east === next.east && previous.elevations === next.elevations
   && previous.people.length === next.people.length
   && previous.people.every((person, index) => {
     const updated = next.people[index]

@@ -107,7 +107,9 @@ export function restoreWorld(checkpoint: unknown, seed: string): WorldState | nu
   const previousResidents = raw.schemaVersion === 3 && raw.definitionVersion === 'm05'
   const walkers = raw.schemaVersion === 4 && raw.definitionVersion === 'm06'
   const currentResidents = raw.schemaVersion === 5 && raw.definitionVersion === 'v02'
-  const environment = currentResidents ? raw.environment : createEnvironment()
+  const environment = currentResidents && record(raw.environment) && !('edits' in raw.environment)
+    ? { ...raw.environment, edits: {} }
+    : currentResidents ? raw.environment : createEnvironment()
   if (!validEnvironment(environment)) return null
   if ((!legacyResidents && !previousResidents && !walkers && !currentResidents)
     || !record(raw.resourceLedger) || !natural(raw.resourceLedger.consumedFoodUnits)

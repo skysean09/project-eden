@@ -1,3 +1,4 @@
+import type { Position } from '../domain/agents/person'
 import { useEffect, useRef, useState } from 'react'
 import { worldIdFor } from '../domain/base/ids'
 import type { SaveBackend } from '../persistence/saves'
@@ -11,6 +12,11 @@ import {
 } from '../protocols/simulation'
 import { createSaveController, type SaveStatus } from './saveController'
 
+export interface Strike {
+  readonly id: string
+  readonly position: Position
+}
+
 interface Controls {
   send: (command: Command) => void
   save: () => Promise<boolean>
@@ -19,6 +25,7 @@ interface Controls {
 export function useSimulation(backend: SaveBackend) {
   const [snapshot, setSnapshot] = useState<WorldSnapshot | null>(null)
   const [error, setError] = useState(false)
+  const [strikes, setStrikes] = useState<readonly Strike[]>([])
   const [editNotice, setEditNotice] = useState('')
   const [attempt, setAttempt] = useState(0)
   const [saveStatus, setSaveStatus] = useState<SaveStatus>({ busy: false })
@@ -30,6 +37,8 @@ export function useSimulation(backend: SaveBackend) {
     let latest: WorldSnapshot | null = null
     let timer: number | undefined
     let messageId = 0
+    let saveBrushTimer: number | undefined
+    const strikeTimers = new Set<number>()
     let saveEditAt: number | null = null
     let latestSequence = 0
     let worldId = worldIdFor(DEFAULT_WORLD_SEED)
@@ -54,6 +63,8 @@ export function useSimulation(backend: SaveBackend) {
       document.removeEventListener('visibilitychange', syncVisibility)
       window.removeEventListener('pagehide', autosave)
       window.clearInterval(timer)
+      window.clearTimeout(saveBrushTimer)
+      strikeTimers.forEach((timeout) => window.clearTimeout(timeout))
       worker?.terminate()
     }
 
@@ -79,8 +90,8 @@ export function useSimulation(backend: SaveBackend) {
         if (data.type === 'COMMAND_REJECTED') {
           latestSequence = data.sequence
           const { reason } = data.payload
-          if (reason === 'EDIT_LIMIT') setEditNotice('이 구역에는 같은 조작을 더 할 수 없어요.')
-          else if (reason === 'EDIT_BLOCKED') setEditNotice('주민이나 이동 경로가 있어요. 잠시 뒤 다시 시도해 보세요.')
+          if (reason === 'EDIT_LIMIT') setEditNotice('이 위치에는 같은 조작을 더 할 수 없어요.')
+          else if (reason === 'EDIT_BLOCKED') setEditNotice('이 위치에는 적용할 수 없어요. 조금 옆을 눌러 보세요.')
           else if (reason !== 'STEP_REQUIRES_USER_PAUSE') fail()
           return
         }
@@ -89,13 +100,26 @@ export function useSimulation(backend: SaveBackend) {
         if (data.type === 'COMMAND_COMMITTED' && data.payload.events.some(({ type }) => type === 'DIVINE_EDITED')) {
           setEditNotice('')
           saveEditAt = data.messageId
+          const bolts = data.payload.events.flatMap((event, index) =>
+            event.type === 'DIVINE_EDITED' && event.tool === 'LIGHTNING'
+              ? [{ id: `${data.sequence}:${index}`, position: event.position }] : [])
+          if (bolts.length) {
+            const ids = new Set(bolts.map(({ id }) => id))
+            setStrikes((previous) => [...previous, ...bolts].slice(-24))
+            const timeout = window.setTimeout(() => {
+              strikeTimers.delete(timeout)
+              setStrikes((previous) => previous.filter(({ id }) => !ids.has(id)))
+            }, 480)
+            strikeTimers.add(timeout)
+          }
         }
         if (data.type === 'SNAPSHOT') {
           latest = data.payload
           setSnapshot(latest)
           if (saveEditAt !== null && saveEditAt === data.messageId) {
             saveEditAt = null
-            void saves.save(latest.world).then((saved) => { if (active && saved) autosave() })
+            window.clearTimeout(saveBrushTimer)
+            saveBrushTimer = window.setTimeout(autosave, 250)
           }
         }
       }
@@ -126,12 +150,13 @@ export function useSimulation(backend: SaveBackend) {
 
   function retry() {
     setSnapshot(null)
+    setStrikes([])
     setError(false)
     setAttempt((previous) => previous + 1)
   }
 
   return {
-    snapshot, error, saveStatus, editNotice, retry,
+    snapshot, error, saveStatus, editNotice, strikes, retry,
     send: (action: Command) => controls.current?.send(action),
     save: () => controls.current?.save(),
   }

@@ -291,3 +291,18 @@ body { margin: 0; }
 .divine-tools summary { width: max-content; cursor: pointer; pointer-events: auto; }
 .divine-tools p { margin: .25rem 0; }
 .divine-tools button[aria-pressed="true"] { background: #345752; border-color: #a7c5bc; }
+
+.active-brush {
+  position: fixed;
+  z-index: 2;
+  bottom: max(.85rem, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(32rem, calc(100% - 1.5rem));
+  padding: .55rem .75rem;
+  border: 1px solid #648681;
+  border-radius: .65rem;
+  background: #142e38ed;
+}
+.active-brush .save-actions { margin: .35rem 0 .15rem; }

@@ -1,4 +1,5 @@
-import type { DivineTool, Side } from '../domain/world/environment'
+import type { DivineTool } from '../domain/world/environment'
+import type { Position } from '../domain/agents/person'
 import type { EditFailure } from '../domain/world/divine'
 import type { WorldId } from '../domain/base/ids'
 import type { WorldEvent, WorldState } from '../domain/world/world'
@@ -12,7 +13,7 @@ export type PauseReason = 'user' | 'hidden'
 
 export type Command =
   | { type: 'PAUSE' | 'RESUME'; reason: PauseReason }
-  | { type: 'DIVINE_EDIT'; side: Side; tool: DivineTool }
+  | { type: 'DIVINE_EDIT'; points: readonly Position[]; tool: DivineTool }
   | { type: 'SET_SPEED'; speed: SimulationSpeed }
   | { type: 'STEP_HOUR' | 'REQUEST_SNAPSHOT' | 'EXPORT_CHECKPOINT' }
 
