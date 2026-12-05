@@ -4,6 +4,7 @@ import { createFounders, unitInterval, type Person } from '../agents/person'
 import { runResidentDecisions } from '../decisions/runHour'
 import { completeWalks, type ResidentActionEvent, type ResidentActionFailed, type MovementStarted } from './residentActions'
 import { createEnvironment, nearby, tickBrush, tickLand, type Environment } from './environment'
+import { reactToFire } from './fire'
 import type { DivineEvent } from './divine'
 import { createLedger, observeFood, type ResourceLedger } from './food'
 
@@ -83,7 +84,8 @@ export function advanceWorldHour(world: WorldState): { state: WorldState; event:
       },
     }, resourceLedger, simTimeMinutes)
   })
-  const { state, events } = runResidentDecisions({ ...arrivals.state, people })
+  const response = reactToFire({ ...arrivals.state, people })
+  const { state, events } = runResidentDecisions(response.state)
   const event: WorldHourTick = { type: 'WORLD_HOUR_TICK', tick, simTimeMinutes }
-  return { state, event, events: [event, ...arrivals.events, ...events] }
+  return { state, event, events: [event, ...arrivals.events, ...response.events, ...events] }
 }

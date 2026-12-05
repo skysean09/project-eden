@@ -4,6 +4,7 @@ import { restoreWorld, serializeWorld } from '../../src/domain/world/checkpoint'
 import { paintLand, planLandWalk } from '../../src/domain/world/divine'
 import { brushKey, isRaining, plots, type DivineTool } from '../../src/domain/world/environment'
 import { advanceWorldHour, createWorld, type WorldState } from '../../src/domain/world/world'
+import { executeResidentAction } from '../../src/domain/world/residentActions'
 import { PROTOCOL_VERSION } from '../../src/protocols/simulation'
 
 const a = { x: -1.4, z: 1.75 }
@@ -70,4 +71,40 @@ test('upgrades v0.2 saves that only stored west and east', () => {
   const { west, east, grownFood } = world.environment
   const old = JSON.stringify({ ...world, environment: { west: { ...west, elevation: 1 }, east, grownFood } })
   expect(restoreWorld(old, world.seed)?.environment).toMatchObject({ west: { elevation: 1 }, edits: {} })
+})
+
+test('fire orders nearby residents to evacuate in the same Worker tick and saves the route', () => {
+  const session = new SimulationSession()
+  const world = createWorld('eden')
+  const [resident] = world.people
+  const protocolVersion = PROTOCOL_VERSION
+  session.handle({ type: 'INIT', protocolVersion, messageId: 1, payload: { seed: world.seed, hidden: false } })
+  const fire = resident.position
+  const responses = session.handle({
+    type: 'COMMAND', protocolVersion, messageId: 2, worldId: world.worldId,
+    payload: { type: 'DIVINE_EDIT', points: [fire], tool: 'FIRE' },
+  })
+  expect(responses[0]).toMatchObject({ tick: world.tick, payload: { events: expect.arrayContaining([
+    expect.objectContaining({ type: 'MOVEMENT_STARTED', actorId: resident.id }),
+  ]) } })
+  const saved = responses.at(-1)
+  if (saved?.type !== 'SNAPSHOT') throw new Error('Expected snapshot')
+  const changed = saved.payload.world
+  const fleeing = changed.people[0]
+  const target = fleeing.walk?.path.at(-1)
+  expect(fleeing.decisionTrace).toMatchObject({ considered: [{ reasons: ['fire'] }], outcome: { walking: true } })
+  expect(Math.hypot(target!.x - fire.x, target!.z - fire.z)).toBeGreaterThan(.5)
+  expect(changed.people.at(-1)).toEqual(world.people.at(-1))
+  expect(restoreWorld(serializeWorld(changed), world.seed)).toEqual(changed)
+  expect(advanceWorldHour(changed).state.people[0].position).toEqual(target)
+})
+
+test('a regular walk cannot enter a fire even if the terrain is walkable', () => {
+  const world = createWorld('eden')
+  const person = world.people[0]
+  const target = { x: person.position.x - .2, z: person.position.z + .4 }
+  expect(planLandWalk(person.position, target, world.environment)).not.toBeNull()
+  const fire = paint(world, target, 'FIRE').state
+  expect(executeResidentAction(fire, { type: 'EXPLORE', actorId: person.id, target }))
+    .toEqual({ ok: false, reason: 'FIRE_ON_ROUTE' })
 })

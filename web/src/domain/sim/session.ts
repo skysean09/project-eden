@@ -1,3 +1,4 @@
+import { reactToFire } from '../world/fire'
 import { paintLand } from '../world/divine'
 import { brushKey, brushPosition, TOOLS } from '../world/environment'
 import {
@@ -102,6 +103,11 @@ export class SimulationSession {
             this.world = result.state
             events.push(result.event)
           }
+        }
+        if (events.some((event) => event.type === 'DIVINE_EDITED' && event.ignited)) {
+          const response = reactToFire(this.world)
+          this.world = response.state
+          events.push(...response.events)
         }
         return events.length ? this.commit(messageId, events) : this.reject(messageId, reason)
       }

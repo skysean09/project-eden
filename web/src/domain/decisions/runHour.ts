@@ -1,4 +1,5 @@
 import { seedStream } from '../base/random'
+import { isReactingToFire } from '../world/fire'
 import { observeFood } from '../world/food'
 import {
   executeResidentAction,
@@ -12,7 +13,9 @@ import { chooseAction, perceive } from './choose'
 export function runResidentDecisions(start: WorldState) {
   const rngStates = { ...start.rngStates }
   const people = [...start.people].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
-  const intentions = people.map((person) => {
+  const available = people.filter((person) => !(isReactingToFire(person)
+    && person.decisionTrace.status === 'decided' && person.decisionTrace.sourceTick === start.tick))
+  const intentions = available.map((person) => {
     const stream = `ude:v1:${person.id}`
     const choice = chooseAction(perceive(person), start.tick, rngStates[stream] ?? seedStream(start.seed, stream))
     rngStates[stream] = choice.nextRng

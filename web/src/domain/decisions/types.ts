@@ -5,8 +5,8 @@ export type ResidentAction =
   | { readonly type: 'EAT_FOOD' | 'REST'; readonly actorId: PersonId }
   | { readonly type: 'EXPLORE'; readonly actorId: PersonId; readonly target: Position }
 
-export type DecisionReason = 'hunger' | 'fatigue' | 'diligence' | 'attention' | 'curiosity' | 'foodEvidence'
-export type ActionFailure = 'UNKNOWN_ACTOR' | 'OUT_OF_REACH' | 'NO_FOOD' | 'UNSAFE_DESTINATION'
+export type DecisionReason = 'hunger' | 'fatigue' | 'diligence' | 'attention' | 'curiosity' | 'foodEvidence' | 'fire'
+export type ActionFailure = 'UNKNOWN_ACTOR' | 'OUT_OF_REACH' | 'NO_FOOD' | 'UNSAFE_DESTINATION' | 'FIRE_ON_ROUTE'
 
 export interface ConsideredAction {
   readonly action: ResidentAction

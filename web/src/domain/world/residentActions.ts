@@ -1,5 +1,6 @@
 import { unitInterval } from '../agents/person'
 import type { Walk } from '../agents/walking'
+import { activeFires, fireThreatensPath } from './fire'
 import { planLandWalk } from './divine'
 import type { ResidentAction, ActionFailure } from '../decisions/types'
 import { distance, FOOD_REACH, observeFood } from './food'
@@ -73,6 +74,7 @@ export function executeResidentAction(world: WorldState, action: ResidentAction)
     case 'EXPLORE': {
       const path = planLandWalk(person.position, action.target, world.environment)
       if (!path) return { ok: false, reason: 'UNSAFE_DESTINATION' }
+      if (fireThreatensPath(path, activeFires(world))) return { ok: false, reason: 'FIRE_ON_ROUTE' }
       const walk = { startTick: world.tick, path }
       return {
         ok: true,

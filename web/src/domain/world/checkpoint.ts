@@ -36,12 +36,12 @@ function validTrace(value: unknown, actorId: string, worldId: string, tick: numb
     || !Array.isArray(value.considered) || value.considered.length > 12
     || !natural(value.chosenIndex) || value.chosenIndex >= value.considered.length
     || !record(value.outcome)) return false
-  const failures = ['UNKNOWN_ACTOR', 'OUT_OF_REACH', 'NO_FOOD', 'UNSAFE_DESTINATION']
+  const failures = ['UNKNOWN_ACTOR', 'OUT_OF_REACH', 'NO_FOOD', 'UNSAFE_DESTINATION', 'FIRE_ON_ROUTE']
   if (value.outcome.walking !== undefined && (value.outcome.ok !== true || value.outcome.walking !== true)) return false
   if (value.outcome.ok !== true && (value.outcome.ok !== false
     || typeof value.outcome.reason !== 'string' || !failures.includes(value.outcome.reason))) return false
 
-  const reasons = ['hunger', 'fatigue', 'diligence', 'attention', 'curiosity', 'foodEvidence']
+  const reasons = ['hunger', 'fatigue', 'diligence', 'attention', 'curiosity', 'foodEvidence', 'fire']
   let probability = 0
   for (const entry of value.considered) {
     if (!record(entry) || !record(entry.action) || entry.action.actorId !== actorId
