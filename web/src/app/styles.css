@@ -49,13 +49,13 @@ body { margin: 0; }
   display: inline-block;
   white-space: nowrap;
   font-size: clamp(3.4rem, 7.5vw, 9rem);
-  text-shadow: 0 .045em .18em #102332a6;
+  text-shadow: 0 .035em .12em #10233280;
   line-height: .98;
   font-variant-numeric: tabular-nums;
   font-weight: 400;
-  letter-spacing: -.045em;
+  letter-spacing: .018em;
 }
-.clock-time span { font-size: .33em; color: #b3d0c4; margin-left: .2em; letter-spacing: -.025em; }
+.clock-time span { font-size: .33em; color: #b3d0c4; margin-left: .38em; letter-spacing: .02em; }
 
 .island-panel { position: fixed; inset: 0; z-index: 0; }
 .scene-status {
