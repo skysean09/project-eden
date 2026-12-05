@@ -28,23 +28,24 @@ const fragmentShader = `
     float shallows = 1.0 - smoothstep(0.01, 0.43, shoreDistance);
     float shoal = 1.0 - smoothstep(0.025, 0.25, shoreDistance);
 
-    // Low-frequency swells cross the full surface. Shorter crests break into patches.
-    float swell = sin(dot(surface, vec2(9.7, 14.6)) - elapsed * 0.72
-      + 0.85 * sin(surface.x * 6.1 - surface.y * 3.8));
-    float crossSwell = sin(dot(surface, vec2(-11.6, 9.3)) + elapsed * 0.51);
-    float windLine = sin(dot(surface, vec2(13.0, 41.0)) - elapsed * 1.0
-      + 1.3 * sin(surface.x * 9.1 + surface.y * 6.3 + elapsed * 0.28));
-    float windPatches = smoothstep(0.0, 0.76, 0.6 * swell + 0.4 * crossSwell);
-    float glints = smoothstep(0.60, 0.96, windLine) * windPatches;
+    // Each crest follows the island outline and moves towards larger shore distances.
+    float spread = shoreDistance * 22.0 - elapsed * 1.05
+      + 0.9 * sin(angle * 3.0 + 0.5) + 0.35 * sin(angle * 8.0);
+    float swell = sin(spread);
+    float crossSwell = sin(spread * 1.68 + 1.15 * sin(angle * 5.0));
+    float windLine = sin(spread * 2.65 + 0.8 * sin(angle * 14.0));
+    float windPatches = smoothstep(-0.30, 0.7,
+      0.55 * sin(angle * 10.0 - elapsed * 0.19) + 0.45 * crossSwell);
+    float glints = smoothstep(0.55, 0.94, windLine) * windPatches;
 
-    // Shore waves travel inward and break in sections across the beach.
-    float incoming = sin(shoreDistance * 68.0 + elapsed * 1.42
+    // The shorter near-shore crests spread outward in broken sections.
+    float outgoing = sin(shoreDistance * 68.0 - elapsed * 1.42
       + 1.4 * sin(angle * 4.0 + 0.4) + 0.85 * sin(angle * 7.0 - elapsed * 0.36));
     float breakStrength = 0.52 * sin(angle * 5.0 + elapsed * 0.47)
       + 0.3 * sin(angle * 13.0 - elapsed * 0.31) + 0.18 * crossSwell;
-    float crest = smoothstep(0.36, 0.82, incoming) * shoal
+    float crest = smoothstep(0.36, 0.82, outgoing) * shoal
       * (0.38 + 0.62 * smoothstep(-0.55, 0.45, breakStrength));
-    float foam = smoothstep(0.80, 0.98, incoming)
+    float foam = smoothstep(0.80, 0.98, outgoing)
       * smoothstep(-0.28, 0.64, breakStrength)
       * (1.0 - smoothstep(0.055, 0.18, shoreDistance));
 
