@@ -1,8 +1,10 @@
 import { Canvas } from '@react-three/fiber'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { groundHeight, makeTerrain } from './terrain'
 import { IslandCamera } from './IslandCamera'
 import { Water } from './Water'
+import { Residents } from './Residents'
+import type { Person, PersonId } from '../domain/agents/person'
 
 const trees = [
   [-3.6, -1.12, .81], [-3.05, -1.49, 1.2], [-2.49, -1.79, 1.45],
@@ -74,7 +76,7 @@ function Terrain() {
   )
 }
 
-function View() {
+const View = memo(function View() {
   return (
     <>
       <hemisphereLight args={['#fff1d6', '#77938d', 2.15]} />
@@ -102,9 +104,15 @@ function View() {
       ))}
     </>
   )
+})
+
+interface IslandProps {
+  people: readonly Person[]
+  selectedId: PersonId | null
+  onSelect: (id: PersonId) => void
 }
 
-export default function Island() {
+export default function Island({ people, selectedId, onSelect }: IslandProps) {
   const reset = useRef<(() => void) | null>(null)
   const [contextLost, setContextLost] = useState(false)
 
@@ -128,6 +136,7 @@ export default function Island() {
       >
         <IslandCamera resetRef={reset} />
         <View />
+        <Residents people={people} selectedId={selectedId} onSelect={onSelect} />
       </Canvas>
       <button className="camera-reset" type="button" onClick={() => reset.current?.()}>
         시점 초기화

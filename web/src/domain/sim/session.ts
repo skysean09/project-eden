@@ -6,6 +6,7 @@ import {
   type RejectionReason,
   type WorkerResponse,
 } from '../../protocols/simulation'
+import { restoreWorld, serializeWorld } from '../world/checkpoint'
 import { advanceWorldHour, createWorld, type WorldHourTick, type WorldState } from '../world/world'
 
 type ResponseBody = PickResponse<WorkerResponse>
@@ -51,7 +52,11 @@ export class SimulationSession {
         return this.reject(messageId, 'INVALID_INIT')
       }
 
-      this.world = createWorld(payload.seed)
+      const world = 'checkpoint' in payload && payload.checkpoint !== undefined
+        ? restoreWorld(payload.checkpoint, payload.seed)
+        : createWorld(payload.seed)
+      if (!world) return this.reject(messageId, 'INVALID_CHECKPOINT')
+      this.world = world
       if (payload.hidden) this.pausedBy.add('hidden')
       return [
         this.response(messageId, { type: 'READY', payload: { seed: this.world.seed } }),
@@ -87,6 +92,8 @@ export class SimulationSession {
           return this.reject(messageId, 'STEP_REQUIRES_USER_PAUSE')
         }
         return this.commit(messageId, [this.advance()])
+      case 'EXPORT_CHECKPOINT':
+        return [this.response(messageId, { type: 'CHECKPOINT', payload: { checkpoint: serializeWorld(this.world) } })]
       case 'REQUEST_SNAPSHOT':
         return [this.snapshot(messageId)]
       default:

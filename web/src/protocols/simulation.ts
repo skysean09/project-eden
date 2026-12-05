@@ -11,13 +11,13 @@ export type PauseReason = 'user' | 'hidden'
 export type Command =
   | { type: 'PAUSE' | 'RESUME'; reason: PauseReason }
   | { type: 'SET_SPEED'; speed: SimulationSpeed }
-  | { type: 'STEP_HOUR' | 'REQUEST_SNAPSHOT' }
+  | { type: 'STEP_HOUR' | 'REQUEST_SNAPSHOT' | 'EXPORT_CHECKPOINT' }
 
 export type WorkerRequest = {
   protocolVersion: typeof PROTOCOL_VERSION
   messageId: number
 } & (
-  | { type: 'INIT'; payload: { seed: string; hidden: boolean } }
+  | { type: 'INIT'; payload: { seed: string; hidden: boolean; checkpoint?: string } }
   | { type: 'COMMAND'; worldId: WorldId; payload: Command }
 )
 
@@ -32,6 +32,7 @@ export type RejectionReason =
   | 'OUT_OF_ORDER'
   | 'ALREADY_INITIALIZED'
   | 'INVALID_INIT'
+  | 'INVALID_CHECKPOINT'
   | 'WRONG_WORLD'
   | 'INVALID_COMMAND'
   | 'STEP_REQUIRES_USER_PAUSE'
@@ -44,6 +45,7 @@ export type WorkerResponse = {
   tick: number | null
 } & (
   | { type: 'READY'; payload: { seed: string } }
+  | { type: 'CHECKPOINT'; payload: { checkpoint: string } }
   | { type: 'SNAPSHOT'; payload: WorldSnapshot }
   | { type: 'COMMAND_COMMITTED'; payload: { events: readonly WorldHourTick[] } }
   | { type: 'COMMAND_REJECTED'; payload: { reason: RejectionReason } }

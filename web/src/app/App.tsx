@@ -1,11 +1,16 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Clock } from '../ui/Clock'
+import { ResidentInspector } from '../ui/ResidentInspector'
+import type { PersonId } from '../domain/agents/person'
+import { useSimulation } from './useSimulation'
 import { WorldSpeed } from '../ui/WorldSpeed'
 import { IslandBoundary } from './IslandBoundary'
 
 const Island = lazy(() => import('../renderer/Island'))
 
 export function App() {
+  const { snapshot, error, send, retry } = useSimulation()
+  const [selectedId, setSelectedId] = useState<PersonId | null>(null)
   return (
     <main className="eden">
       <header className="brand">
@@ -14,12 +19,13 @@ export function App() {
       </header>
       <section className="clock-panel" aria-label="현지 시각">
         <Clock />
-        <WorldSpeed />
+        <WorldSpeed speed={snapshot?.speed ?? null} error={error} send={send} retry={retry} />
+        {snapshot && <ResidentInspector world={snapshot.world} selectedId={selectedId} onSelect={setSelectedId} />}
       </section>
       <section className="island-panel" aria-label="3D 섬">
         <IslandBoundary>
           <Suspense fallback={<p className="scene-status" role="status">섬을 불러오는 중…</p>}>
-            <Island />
+            <Island people={snapshot?.world.people ?? []} selectedId={selectedId} onSelect={setSelectedId} />
           </Suspense>
         </IslandBoundary>
       </section>

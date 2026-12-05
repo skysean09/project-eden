@@ -138,3 +138,37 @@ body { margin: 0; }
 }
 
 .camera-reset:hover, .camera-reset:focus-visible { border-color: #a7c5bc; }
+
+.resident-inspector {
+  max-width: 19rem;
+  margin-top: .75rem;
+  color: #cee2d8;
+  font: .85rem/1.45 system-ui, sans-serif;
+}
+
+.resident-inspector button, .resident-inspector select {
+  border: 1px solid #648681;
+  border-radius: .4rem;
+  padding: .26rem .5rem;
+  background: #203c43;
+  color: #eaf1e9;
+  font: inherit;
+  cursor: pointer;
+}
+
+.resident-card {
+  display: grid;
+  gap: .65rem;
+  padding: .7rem;
+  margin-top: .45rem;
+  background: #192f38;
+  border: 1px solid #466464;
+  border-radius: .5rem;
+}
+
+.resident-card label { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.resident-observations { display: grid; gap: .15rem; margin: 0; }
+.resident-observations div { display: flex; justify-content: space-between; gap: .5rem; }
+.resident-observations dd { margin: 0; font-variant-numeric: tabular-nums; }
+.resident-field-label, .resident-card ul { margin: 0; }
+.resident-card ul { padding-left: 1rem; }
