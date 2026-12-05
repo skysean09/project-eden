@@ -196,3 +196,33 @@ body { margin: 0; }
 }
 .save-actions button:disabled { opacity: .55; cursor: default; }
 .save-controls p { margin: .35rem 0; }
+
+.focus-panel {
+  max-width: 19rem;
+  margin-top: .8rem;
+  color: #cee2d8;
+  font: .85rem/1.45 system-ui, sans-serif;
+}
+.focus-panel summary { cursor: pointer; }
+.focus-panel summary span { display: inline-block; padding-left: .45rem; color: #a7c5bc; font-variant-numeric: tabular-nums; }
+.focus-body { display: grid; gap: .65rem; margin-top: .45rem; padding: .7rem; border: 1px solid #466464; border-radius: .5rem; background: #192f38; }
+.focus-body p { margin: 0; }
+.focus-phase { color: #a7c5bc; }
+.focus-readout { font: 400 1.8rem/1 "Gasoek One", system-ui, sans-serif; color: #eaf1e9; }
+.focus-actions { display: flex; flex-wrap: wrap; gap: .35rem; }
+.focus-body button, .focus-body input[type="number"] {
+  border: 1px solid #648681;
+  border-radius: .4rem;
+  color: #eaf1e9;
+  background: #203c43;
+  padding: .28rem .5rem;
+  font: inherit;
+}
+.focus-body button { cursor: pointer; }
+.focus-body button[aria-pressed="true"], .focus-body button.focus-primary { background: #345752; border-color: #a7c5bc; }
+.focus-body button:disabled { opacity: .55; cursor: default; }
+.focus-fields { display: grid; gap: .4rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.focus-pomodoro-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.focus-fields label { display: grid; gap: .2rem; align-content: space-between; }
+.focus-body input[type="number"] { width: 100%; box-sizing: border-box; }
+.focus-checkbox { display: flex; align-items: center; gap: .35rem; }

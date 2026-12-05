@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from 'react'
+import { FocusPanel } from '../ui/FocusPanel'
 import { Clock } from '../ui/Clock'
 import { ResidentInspector } from '../ui/ResidentInspector'
 import type { PersonId } from '../domain/agents/person'
@@ -27,6 +28,7 @@ function IslandGame({ account }: { account: ReturnType<typeof useCloudAccount> }
       </header>
       <section className="clock-panel" aria-label="현지 시각">
         <Clock />
+        <FocusPanel />
         <WorldSpeed speed={snapshot?.speed ?? null} error={error} send={send} retry={retry} />
         {account.userId ? (
           <div className="save-controls">
