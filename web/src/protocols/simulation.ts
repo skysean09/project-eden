@@ -3,10 +3,14 @@ import type { WorldHourTick, WorldState } from '../domain/world/world'
 
 export const PROTOCOL_VERSION = 1
 export const DEFAULT_WORLD_SEED = 'eden'
+export const SIMULATION_SPEEDS = [1, 10, 50] as const
+export type SimulationSpeed = typeof SIMULATION_SPEEDS[number]
+
 export type PauseReason = 'user' | 'hidden'
 
 export type Command =
   | { type: 'PAUSE' | 'RESUME'; reason: PauseReason }
+  | { type: 'SET_SPEED'; speed: SimulationSpeed }
   | { type: 'STEP_HOUR' | 'REQUEST_SNAPSHOT' }
 
 export type WorkerRequest = {
@@ -18,6 +22,7 @@ export type WorkerRequest = {
 )
 
 export interface WorldSnapshot {
+  readonly speed: SimulationSpeed
   readonly world: WorldState
   readonly pausedBy: readonly PauseReason[]
 }

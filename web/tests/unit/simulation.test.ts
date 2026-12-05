@@ -83,3 +83,17 @@ test('invalid world IDs, unknown commands and repeated command IDs do not advanc
   expect(session.handle(step).at(-1)).toMatchObject({ tick: 1 })
   expect(session.handle(step)[0]).toMatchObject({ payload: { reason: 'OUT_OF_ORDER' }, tick: 1 })
 })
+
+test('changing speed preserves world time and rejects unsupported presets', () => {
+  const session = new SimulationSession()
+  session.handle(init('eden'))
+  session.tick()
+  const fast = command('eden', 2, { type: 'SET_SPEED', speed: 50 })
+  expect(session.handle(fast).at(-1)).toMatchObject({ tick: 1, payload: { speed: 50 } })
+  expect(session.speed).toBe(50)
+  expect(session.handle({ ...fast, messageId: 3, payload: { type: 'SET_SPEED', speed: 0 } })[0]).toMatchObject({
+    type: 'COMMAND_REJECTED', payload: { reason: 'INVALID_COMMAND' }, tick: 1,
+  })
+  expect(session.speed).toBe(50)
+  expect(session.tick().at(-1)).toMatchObject({ tick: 2, payload: { world: { simTimeMinutes: 120 } } })
+})

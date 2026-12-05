@@ -21,11 +21,16 @@ function syncTimer() {
       timer = undefined
       publish(session.tick())
       syncTimer()
-    }, MILLIS_PER_WORLD_HOUR)
+    }, MILLIS_PER_WORLD_HOUR / session.speed)
   }
 }
 
 worker.addEventListener('message', (event: MessageEvent<unknown>) => {
+  const previousSpeed = session.speed
   publish(session.handle(event.data))
+  if (timer !== undefined && previousSpeed !== session.speed) {
+    worker.clearTimeout(timer)
+    timer = undefined
+  }
   syncTimer()
 })

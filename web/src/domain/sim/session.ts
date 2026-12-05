@@ -1,5 +1,7 @@
 import {
   PROTOCOL_VERSION,
+  SIMULATION_SPEEDS,
+  type SimulationSpeed,
   type PauseReason,
   type RejectionReason,
   type WorkerResponse,
@@ -14,6 +16,11 @@ export class SimulationSession {
   private readonly pausedBy = new Set<PauseReason>()
   private latestMessageId = 0
   private sequence = 0
+  private speedMultiplier: SimulationSpeed = 1
+
+  get speed() {
+    return this.speedMultiplier
+  }
 
   get running() {
     return this.world !== null && this.pausedBy.size === 0
@@ -69,6 +76,12 @@ export class SimulationSession {
         else this.pausedBy.delete(reason)
         return this.commit(messageId, [])
       }
+      case 'SET_SPEED': {
+        const speed = SIMULATION_SPEEDS.find((option) => 'speed' in payload && option === payload.speed)
+        if (speed === undefined) return this.reject(messageId, 'INVALID_COMMAND')
+        this.speedMultiplier = speed
+        return this.commit(messageId, [])
+      }
       case 'STEP_HOUR':
         if (!this.pausedBy.has('user') || this.pausedBy.has('hidden')) {
           return this.reject(messageId, 'STEP_REQUIRES_USER_PAUSE')
@@ -100,7 +113,7 @@ export class SimulationSession {
 
   private snapshot(messageId: number | null): WorkerResponse {
     const pausedBy = [...this.pausedBy].sort()
-    return this.response(messageId, { type: 'SNAPSHOT', payload: { world: this.world!, pausedBy } })
+    return this.response(messageId, { type: 'SNAPSHOT', payload: { world: this.world!, pausedBy, speed: this.speed } })
   }
 
   private reject(messageId: number | null, reason: RejectionReason): WorkerResponse[] {

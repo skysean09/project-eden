@@ -89,24 +89,31 @@ body { margin: 0; }
   .island-panel { height: auto; min-height: 9rem; }
 }
 
-.world-time {
-  width: fit-content;
-  max-width: 100%;
-  margin-top: 1rem;
-  color: #b3d0c4;
-  font: .85rem/1.5 system-ui, sans-serif;
+.world-speed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  margin-top: .8rem;
+  font: .85rem/1.4 system-ui, sans-serif;
 }
 
-.world-time summary { cursor: pointer; }
-.world-time p { margin: .5rem 0; }
-.world-time-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
-.world-time button {
-  border: 1px solid #849e98;
+.world-speed button {
+  min-width: 2.8rem;
+  border: 1px solid #517471;
   border-radius: .4rem;
-  padding: .3rem .65rem;
-  background: #1c3840;
-  color: #eaf1e9;
+  padding: .28rem .55rem;
+  background: transparent;
+  color: #b3d0c4;
   font: inherit;
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
-.world-time button:disabled { opacity: .55; cursor: default; }
+
+.world-speed button[aria-pressed="true"] {
+  border-color: #a7c5bc;
+  background: #28494a;
+  color: #eaf1e9;
+}
+
+.world-speed button:disabled { opacity: .65; cursor: default; }
+.world-speed p { flex-basis: 100%; margin: .1rem 0 0; }

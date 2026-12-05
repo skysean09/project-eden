@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { Clock } from '../ui/Clock'
-import { WorldTime } from '../ui/WorldTime'
+import { WorldSpeed } from '../ui/WorldSpeed'
 import { IslandBoundary } from './IslandBoundary'
 
 const Island = lazy(() => import('../renderer/Island'))
@@ -14,7 +14,7 @@ export function App() {
       </header>
       <section className="clock-panel" aria-label="현지 시각">
         <Clock />
-        <WorldTime />
+        <WorldSpeed />
       </section>
       <section className="island-panel" aria-label="3D 섬">
         <IslandBoundary>

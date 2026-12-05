@@ -1,19 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import { worldIdFor } from '../domain/base/ids'
-import { HOURS_PER_DAY } from '../domain/world/world'
 import {
   DEFAULT_WORLD_SEED,
   PROTOCOL_VERSION,
+  SIMULATION_SPEEDS,
   type Command,
   type WorkerRequest,
   type WorkerResponse,
-  type WorldSnapshot,
+  type SimulationSpeed,
 } from '../protocols/simulation'
 
 const worldId = worldIdFor(DEFAULT_WORLD_SEED)
 
-export function WorldTime() {
-  const [snapshot, setSnapshot] = useState<WorldSnapshot | null>(null)
+export function WorldSpeed() {
+  const [speed, setSpeed] = useState<SimulationSpeed | null>(null)
   const [error, setError] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const send = useRef<((command: Command) => void) | null>(null)
@@ -56,7 +56,7 @@ export function WorldTime() {
       }
       if (data.worldId !== worldId) return
       latestSequence = data.sequence
-      if (data.type === 'SNAPSHOT') setSnapshot(data.payload)
+      if (data.type === 'SNAPSHOT') setSpeed(data.payload.speed)
     }
     worker.onerror = fail
     worker.onmessageerror = fail
@@ -77,39 +77,30 @@ export function WorldTime() {
     }
   }, [attempt])
 
-  const tick = snapshot?.world.tick ?? 0
-  const day = Math.floor(tick / HOURS_PER_DAY) + 1
-  const hour = String(tick % HOURS_PER_DAY).padStart(2, '0')
-  const userPaused = snapshot?.pausedBy.includes('user') ?? false
-  const hidden = snapshot?.pausedBy.includes('hidden') ?? false
-
   return (
-    <details className="world-time">
-      <summary>세계 시간</summary>
-      {error ? (
-        <>
-          <p role="status">세계 시뮬레이션을 불러올 수 없어요.</p>
+    <div className="world-speed" role="group" aria-label="세계 진행 속도">
+      {SIMULATION_SPEEDS.map((option) => (
+        <button
+          key={option}
+          type="button"
+          aria-pressed={option === (speed ?? 1)}
+          disabled={speed === null || error}
+          onClick={() => send.current?.({ type: 'SET_SPEED', speed: option })}
+        >
+          ×{option}
+        </button>
+      ))}
+      {error && (
+        <p role="status">
+          세계 진행을 시작할 수 없어요.
+          {' '}
           <button type="button" onClick={() => {
-            setSnapshot(null)
+            setSpeed(null)
             setError(false)
             setAttempt(attempt + 1)
           }}>다시 시작</button>
-        </>
-      ) : snapshot ? (
-        <>
-          <p><span aria-label="섬의 시각">{day}일차 {hour}:00</span> · {userPaused || hidden ? '일시정지' : '진행 중'}</p>
-          <div className="world-time-actions">
-            <button type="button" onClick={() => send.current?.({
-              type: userPaused ? 'RESUME' : 'PAUSE', reason: 'user',
-            })}>
-              {userPaused ? '재개' : '일시정지'}
-            </button>
-            <button type="button" disabled={!userPaused || hidden} onClick={() => send.current?.({ type: 'STEP_HOUR' })}>
-              1시간 진행
-            </button>
-          </div>
-        </>
-      ) : <p role="status">세계 시간을 불러오는 중…</p>}
-    </details>
+        </p>
+      )}
+    </div>
   )
 }
