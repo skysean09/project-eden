@@ -2,7 +2,7 @@ import { BufferGeometry, Color, Float32BufferAttribute, Vector3 } from 'three'
 
 const sectors = 36
 const rings = [0, 0.24, 0.49, 0.73, 0.89, 1, 1.1, 1.15]
-const meadow = ['#85b98d', '#96c49a', '#a7cba1', '#a9c899', '#8cbd9b']
+const meadow = ['#91b686', '#a2c591', '#a8c597', '#98bc91', '#a5c494']
 const sand = ['#ebcc9f', '#e3bb90', '#e9d6ad']
 const shore = ['#7db9a9', '#93c7ad', '#a0c6ac']
 const shallows = ['#47958f', '#519e96', '#5ba99c']
@@ -14,8 +14,10 @@ export function groundHeight(x: number, z: number) {
 }
 
 function terrainPoint(ring: number, index: number) {
-  const angle = (index % sectors) * Math.PI * 2 / sectors
+  const stagger = ring % 2 === 0 ? .32 : 0
+  const angle = (index % sectors + stagger) * Math.PI * 2 / sectors
   const outline = 1 + .075 * Math.sin(angle * 3 + 1) + .045 * Math.cos(angle * 5 - .4)
+    + .023 * Math.sin(angle * 8 + .6)
   const radius = rings[ring] * outline
   const x = 5.35 * radius * Math.cos(angle)
   const z = 3.7 * radius * Math.sin(angle)
@@ -41,9 +43,9 @@ export function makeTerrain() {
       const inner = terrainPoint(ring - 1, i)
       const outer = terrainPoint(ring, i)
       const nextOuter = terrainPoint(ring, i + 1)
-      triangle(inner, nextOuter, outer, palette, i * 13 + ring)
+      triangle(inner, nextOuter, outer, palette, i * 13 + ring + Math.floor(i / 4))
       if (ring > 1) {
-        triangle(inner, terrainPoint(ring - 1, i + 1), nextOuter, palette, i * 7 + ring + 1)
+        triangle(inner, terrainPoint(ring - 1, i + 1), nextOuter, palette, i * 7 + ring + Math.floor(i / 4) + 1)
       }
     }
   }

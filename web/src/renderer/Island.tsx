@@ -1,6 +1,8 @@
-import { Canvas, useThree } from '@react-three/fiber'
-import { useEffect, useMemo, useState } from 'react'
+import { Canvas } from '@react-three/fiber'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { groundHeight, makeTerrain } from './terrain'
+import { IslandCamera } from './IslandCamera'
+import { Water } from './Water'
 
 const trees = [
   [-3.6, -1.12, .81], [-3.05, -1.49, 1.2], [-2.49, -1.79, 1.45],
@@ -73,21 +75,12 @@ function Terrain() {
 }
 
 function View() {
-  const { size } = useThree()
-  const zoom = Math.max(1, Math.min(size.height / 8.55, size.width / 15.7))
-
   return (
     <>
-      <Framing zoom={zoom} />
       <hemisphereLight args={['#fff1d6', '#77938d', 2.15]} />
       <directionalLight position={[-4, 9, 4]} intensity={2.15} color="#ffe1b9" />
       <directionalLight position={[6, 3, -2]} intensity={.65} color="#aff1e8" />
-      {[1.44, 1.32, 1.24, 1.19].map((scale, index) => (
-        <mesh key={scale} rotation-x={-Math.PI / 2} position-y={-.13 + index * .017} scale={[5.4 * scale, 3.7 * scale, 1]}>
-          <circleGeometry args={[1, 72]} />
-          <meshBasicMaterial color={['#24484e', '#28535a', '#32716f', '#408986'][index]} />
-        </mesh>
-      ))}
+      <Water />
       <Terrain />
       {trees.map(([x, z, scale], index) => <Tree key={x} x={x} z={z} scale={scale} index={index} />)}
       {cottages.map(([x, z, rotation, roof]) => <Cottage key={x} x={x} z={z} rotation={rotation} roof={roof} />)}
@@ -111,22 +104,8 @@ function View() {
   )
 }
 
-function Framing({ zoom }: { zoom: number }) {
-  const { camera, invalidate } = useThree()
-  useEffect(() => {
-    if ('isOrthographicCamera' in camera && camera.isOrthographicCamera) {
-      // Three.js cameras are mutable. Resize updates the existing projection in place.
-      // eslint-disable-next-line react-hooks/immutability
-      camera.zoom = zoom
-      camera.lookAt(0, 0, 0)
-      camera.updateProjectionMatrix()
-      invalidate()
-    }
-  }, [camera, zoom, invalidate])
-  return null
-}
-
 export default function Island() {
+  const reset = useRef<(() => void) | null>(null)
   const [contextLost, setContextLost] = useState(false)
 
   if (contextLost) {
@@ -134,19 +113,25 @@ export default function Island() {
   }
 
   return (
-    <Canvas
-      orthographic
-      style={{ position: "absolute", inset: 0 }}
-      camera={{ position: [8.8, 10.6, 13.1], near: .1, far: 60 }}
-      dpr={[1, 1.5]}
-      frameloop="demand"
-      gl={{ alpha: true, antialias: true }}
-      onCreated={({ gl }) => {
-        gl.domElement.addEventListener('webglcontextlost', () => setContextLost(true), { once: true })
-      }}
-      fallback={<p className="scene-status" role="status">이 브라우저에서 3D 캔버스를 사용할 수 없어요.</p>}
-    >
-      <View />
-    </Canvas>
+    <>
+      <Canvas
+        orthographic
+        style={{ position: "absolute", inset: 0 }}
+        camera={{ position: [8.8, 10.6, 13.1], near: .1, far: 60 }}
+        dpr={[1, 1.5]}
+        frameloop="demand"
+        gl={{ alpha: true, antialias: true }}
+        onCreated={({ gl }) => {
+          gl.domElement.addEventListener('webglcontextlost', () => setContextLost(true), { once: true })
+        }}
+        fallback={<p className="scene-status" role="status">이 브라우저에서 3D 캔버스를 사용할 수 없어요.</p>}
+      >
+        <IslandCamera resetRef={reset} />
+        <View />
+      </Canvas>
+      <button className="camera-reset" type="button" onClick={() => reset.current?.()}>
+        시점 초기화
+      </button>
+    </>
   )
 }

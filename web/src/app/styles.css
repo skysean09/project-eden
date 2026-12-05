@@ -117,3 +117,24 @@ body { margin: 0; }
 
 .world-speed button:disabled { opacity: .65; cursor: default; }
 .world-speed p { flex-basis: 100%; margin: .1rem 0 0; }
+
+.island-panel canvas:focus-visible {
+  outline: 1px solid #a7c5bc;
+  outline-offset: -2px;
+  border-radius: .5rem;
+}
+
+.camera-reset {
+  position: absolute;
+  right: .45rem;
+  bottom: .4rem;
+  padding: .3rem .6rem;
+  border: 1px solid #517471;
+  border-radius: .4rem;
+  background: #172f39;
+  color: #d4e6df;
+  font: .75rem/1.4 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.camera-reset:hover, .camera-reset:focus-visible { border-color: #a7c5bc; }
