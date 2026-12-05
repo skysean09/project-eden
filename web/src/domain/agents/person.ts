@@ -1,5 +1,6 @@
 import { entityId, type EntityId, type WorldId } from '../base/ids'
 import { nextRandom, seedStream } from '../base/random'
+import type { DecisionTrace } from '../decisions/types'
 
 export const PULSE_TRAIT_IDS = [
   'curiosity', 'observation', 'memory', 'creativity', 'analytical', 'attention',
@@ -22,6 +23,7 @@ export interface Position {
 
 export interface FoodBelief {
   readonly subjectId: FoodPatchId
+  readonly position: Position
   readonly estimatedUnits: number
   readonly confidence: number
   readonly source: 'observation'
@@ -39,7 +41,7 @@ export interface Person {
   readonly goals: readonly { readonly id: string }[]
   readonly memories: readonly { readonly eventId: string; readonly tick: number }[]
   readonly learning: { readonly status: 'notImplemented' }
-  readonly decisionTrace: { readonly status: 'notImplemented' }
+  readonly decisionTrace: DecisionTrace | { readonly status: 'notImplemented' }
 }
 
 const founders = [

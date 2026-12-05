@@ -26,6 +26,43 @@ function validId(value: unknown, prefix: string): value is string {
   return natural(sequence) && sequence > 0 && String(sequence) === suffix
 }
 
+function validTrace(value: unknown, actorId: string, worldId: string, tick: number) {
+  if (!record(value)) return false
+  if (value.status === 'notImplemented') return true
+  if (value.status !== 'decided' || !natural(value.sourceTick) || value.sourceTick > tick
+    || !Array.isArray(value.considered) || value.considered.length > 12
+    || !natural(value.chosenIndex) || value.chosenIndex >= value.considered.length
+    || !record(value.outcome)) return false
+  const failures = ['UNKNOWN_ACTOR', 'OUT_OF_REACH', 'NO_FOOD', 'UNSAFE_DESTINATION']
+  if (value.outcome.ok !== true && (value.outcome.ok !== false
+    || typeof value.outcome.reason !== 'string' || !failures.includes(value.outcome.reason))) return false
+
+  const reasons = ['hunger', 'fatigue', 'diligence', 'attention', 'curiosity', 'foodEvidence']
+  let probability = 0
+  for (const entry of value.considered) {
+    if (!record(entry) || !record(entry.action) || entry.action.actorId !== actorId
+      || !Number.isFinite(entry.utility) || typeof entry.probability !== 'number' || !inUnitInterval(entry.probability)
+      || !Array.isArray(entry.reasons) || !entry.reasons.every((reason) => reasons.includes(reason))) return false
+    if (entry.beliefEvidenceId !== undefined && !validId(entry.beliefEvidenceId, `${worldId}/food-patch/`)) return false
+    const { action } = entry
+    switch (action.type) {
+      case 'GATHER_FOOD':
+        if (!validId(action.patchId, `${worldId}/food-patch/`)) return false
+        break
+      case 'EXPLORE':
+        if (!validPosition(action.target)) return false
+        break
+      case 'REST':
+      case 'EAT_FOOD':
+        break
+      default:
+        return false
+    }
+    probability += entry.probability
+  }
+  return Math.abs(probability - 1) < 1e-6
+}
+
 export function serializeWorld(world: WorldState): string {
   return JSON.stringify(world)
 }
@@ -62,17 +99,19 @@ export function restoreWorld(checkpoint: unknown, seed: string): WorldState | nu
       regions: raw.regions,
     }
   }
-  if (raw.schemaVersion !== 2 || raw.definitionVersion !== 'm04'
+  const legacyResidents = raw.schemaVersion === 2 && raw.definitionVersion === 'm04'
+  const currentResidents = raw.schemaVersion === 3 && raw.definitionVersion === 'm05'
+  if ((!legacyResidents && !currentResidents)
     || !record(raw.resourceLedger) || !natural(raw.resourceLedger.consumedFoodUnits)
     || !Array.isArray(raw.resourceLedger.foodPatches) || !Array.isArray(raw.people)
     || raw.people.length !== 7) return null
 
   let units = raw.resourceLedger.consumedFoodUnits
-  const patchIds = new Set<string>()
+  const patchPositions = new Map<string, unknown>()
   for (const patch of raw.resourceLedger.foodPatches) {
-    if (!record(patch) || !validId(patch.id, `${worldId}/food-patch/`) || patchIds.has(patch.id)
+    if (!record(patch) || !validId(patch.id, `${worldId}/food-patch/`) || patchPositions.has(patch.id)
       || !validPosition(patch.position) || !natural(patch.units)) return null
-    patchIds.add(patch.id)
+    patchPositions.set(patch.id, patch.position)
     units += patch.units
   }
 
@@ -90,16 +129,20 @@ export function restoreWorld(checkpoint: unknown, seed: string): WorldState | nu
       || !Array.isArray(person.memories) || !person.memories.every((memory) =>
         record(memory) && typeof memory.eventId === 'string' && natural(memory.tick))
       || !record(person.learning) || person.learning.status !== 'notImplemented'
-      || !record(person.decisionTrace) || person.decisionTrace.status !== 'notImplemented') return null
+      || !validTrace(person.decisionTrace, person.id, worldId, raw.tick)) return null
 
     for (const [id, belief] of Object.entries(person.beliefs)) {
-      if (!patchIds.has(id) || !record(belief) || belief.subjectId !== id || belief.source !== 'observation'
+      if (!patchPositions.has(id) || !record(belief) || belief.subjectId !== id || belief.source !== 'observation'
         || !natural(belief.estimatedUnits) || !inUnitInterval(belief.confidence)
         || !natural(belief.observedAtSimTime) || belief.observedAtSimTime > raw.simTimeMinutes) return null
+      // M04 patch positions were immutable; only upgrade locations this resident had already seen.
+      if (legacyResidents && belief.position === undefined) belief.position = patchPositions.get(id)
+      if (!validPosition(belief.position)) return null
     }
     personIds.add(person.id)
     units += person.foodUnits
   }
 
-  return units === INITIAL_FOOD_UNITS ? raw as unknown as WorldState : null
+  if (units !== INITIAL_FOOD_UNITS) return null
+  return { ...raw, schemaVersion: 3, definitionVersion: 'm05' } as unknown as WorldState
 }

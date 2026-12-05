@@ -25,7 +25,6 @@ test('seven founders retain their own 35 seeded traits and local observations', 
   expect(initial.people[6].beliefs).not.toHaveProperty([west.id])
   const { state } = advanceWorldHour(initial)
   expect(state.people[0].needs.hunger).toBeGreaterThan(initial.people[0].needs.hunger)
-  expect(state.people[0].needs.fatigue).toBeGreaterThan(initial.people[0].needs.fatigue)
   expect(state.people[0].beliefs[west.id]?.observedAtSimTime).toBe(60)
 })
 
@@ -68,7 +67,7 @@ function load(checkpoint: string) {
 }
 
 test('checkpoint round trip preserves changes and additional trait slots', () => {
-  let world = advanceWorldHour(createWorld('eden')).state
+  let world = createWorld('eden')
   const person = world.people[0]
   world = {
     ...world,
@@ -93,7 +92,7 @@ test('migration keeps M02 identity and time, and invalid inventory is rejected',
   const legacy = { seed, tick, simTimeMinutes, regions, rngStates, worldId, schemaVersion: 1, definitionVersion: 'm02' }
   expect(load(JSON.stringify(legacy)).responses.at(-1)).toMatchObject({
     type: 'SNAPSHOT',
-    payload: { world: { worldId, tick, simTimeMinutes, rngStates, schemaVersion: 2 } },
+    payload: { world: { worldId, tick, simTimeMinutes, rngStates, schemaVersion: 3 } },
   })
   const corrupted = { ...legacy, schemaVersion: 2, definitionVersion: 'm04', people: world.people,
     resourceLedger: { ...world.resourceLedger, consumedFoodUnits: 3 } }

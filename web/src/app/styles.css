@@ -172,3 +172,12 @@ body { margin: 0; }
 .resident-observations dd { margin: 0; font-variant-numeric: tabular-nums; }
 .resident-field-label, .resident-card ul { margin: 0; }
 .resident-card ul { padding-left: 1rem; }
+
+.resident-decision {
+  padding: .42rem .52rem;
+  border-radius: .35rem;
+  background: #25444a;
+}
+
+.resident-decision p { margin: 0; }
+.resident-decision p + p { margin-top: .2rem; font-size: .76rem; }

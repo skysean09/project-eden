@@ -1,4 +1,5 @@
 import type { PersonId, PulseTraitId } from '../domain/agents/person'
+import { ResidentDecision } from './ResidentDecision'
 import type { WorldState } from '../domain/world/world'
 
 const displayedTraits = [
@@ -38,6 +39,7 @@ export function ResidentInspector({ world, selectedId, onSelect }: ResidentInspe
               {world.people.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
             </select>
           </label>
+          <ResidentDecision trace={selected.decisionTrace} />
           <dl className="resident-observations" aria-label="욕구와 소지품">
             <div><dt>배고픔</dt><dd>{percent(selected.needs.hunger)}</dd></div>
             <div><dt>피로</dt><dd>{percent(selected.needs.fatigue)}</dd></div>

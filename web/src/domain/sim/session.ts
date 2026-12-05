@@ -7,7 +7,7 @@ import {
   type WorkerResponse,
 } from '../../protocols/simulation'
 import { restoreWorld, serializeWorld } from '../world/checkpoint'
-import { advanceWorldHour, createWorld, type WorldHourTick, type WorldState } from '../world/world'
+import { advanceWorldHour, createWorld, type WorldEvent, type WorldState } from '../world/world'
 
 type ResponseBody = PickResponse<WorkerResponse>
 type PickResponse<T> = T extends WorkerResponse ? Pick<T, 'type' | 'payload'> : never
@@ -91,7 +91,7 @@ export class SimulationSession {
         if (!this.pausedBy.has('user') || this.pausedBy.has('hidden')) {
           return this.reject(messageId, 'STEP_REQUIRES_USER_PAUSE')
         }
-        return this.commit(messageId, [this.advance()])
+        return this.commit(messageId, this.advance())
       case 'EXPORT_CHECKPOINT':
         return [this.response(messageId, { type: 'CHECKPOINT', payload: { checkpoint: serializeWorld(this.world) } })]
       case 'REQUEST_SNAPSHOT':
@@ -102,16 +102,16 @@ export class SimulationSession {
   }
 
   tick(): WorkerResponse[] {
-    return this.running ? this.commit(null, [this.advance()]) : []
+    return this.running ? this.commit(null, this.advance()) : []
   }
 
-  private advance(): WorldHourTick {
+  private advance(): WorldEvent[] {
     const result = advanceWorldHour(this.world!)
     this.world = result.state
-    return result.event
+    return result.events
   }
 
-  private commit(messageId: number | null, events: readonly WorldHourTick[]): WorkerResponse[] {
+  private commit(messageId: number | null, events: readonly WorldEvent[]): WorkerResponse[] {
     return [
       this.response(messageId, { type: 'COMMAND_COMMITTED', payload: { events } }),
       this.snapshot(messageId),

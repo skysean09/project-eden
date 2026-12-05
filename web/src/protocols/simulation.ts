@@ -1,5 +1,5 @@
 import type { WorldId } from '../domain/base/ids'
-import type { WorldHourTick, WorldState } from '../domain/world/world'
+import type { WorldEvent, WorldState } from '../domain/world/world'
 
 export const PROTOCOL_VERSION = 1
 export const DEFAULT_WORLD_SEED = 'eden'
@@ -47,6 +47,6 @@ export type WorkerResponse = {
   | { type: 'READY'; payload: { seed: string } }
   | { type: 'CHECKPOINT'; payload: { checkpoint: string } }
   | { type: 'SNAPSHOT'; payload: WorldSnapshot }
-  | { type: 'COMMAND_COMMITTED'; payload: { events: readonly WorldHourTick[] } }
+  | { type: 'COMMAND_COMMITTED'; payload: { events: readonly WorldEvent[] } }
   | { type: 'COMMAND_REJECTED'; payload: { reason: RejectionReason } }
 )

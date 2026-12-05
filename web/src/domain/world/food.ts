@@ -41,6 +41,7 @@ export function observeFood(person: Person, ledger: ResourceLedger, minutes: num
     const precision = range <= FOOD_REACH ? 1 : acuity >= .65 ? 2 : 4
     beliefs[patch.id] = {
       subjectId: patch.id,
+      position: patch.position,
       estimatedUnits: patch.units === 0 ? 0 : Math.max(1, Math.round(patch.units / precision) * precision),
       confidence: unitInterval(.54 + .34 * acuity - .13 * range),
       source: 'observation',
