@@ -19,6 +19,7 @@ test('speed buttons change Worker tick cadence and hidden tabs pause the world',
   })
 
   await page.goto('/')
+  await page.getByRole('button', { name: '메뉴 열기' }).click()
   const buttons = page.getByRole('group', { name: '섬의 시간 속도' }).getByRole('button')
   await expect(buttons).toHaveText(['×1', '×10', '×50'])
   await expect(buttons.nth(0)).toBeEnabled()

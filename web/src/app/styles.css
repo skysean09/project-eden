@@ -90,10 +90,7 @@ body { margin: 0; }
 }
 
 .clock-menu {
-  display: flex;
-  align-items: flex-start;
-  gap: .4rem;
-  width: min(100%, 17rem);
+  width: min(100%, 15rem);
   margin-top: .8rem;
   font: .85rem/1.4 system-ui, sans-serif;
 }
@@ -109,7 +106,6 @@ body { margin: 0; }
 .clock-menu-pages::-webkit-scrollbar { display: none; }
 .clock-menu-page { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; }
 .clock-type-buttons { display: flex; gap: .3rem; white-space: nowrap; }
-.clock-menu .clock-menu-arrow { flex: 0 0 auto; min-width: 2rem; font-weight: 600; }
 
 .world-speed {
   display: flex;
@@ -203,7 +199,6 @@ body { margin: 0; }
 .resident-decision p + p { margin-top: .2rem; font-size: .76rem; }
 
 .save-controls { margin-top: .7rem; max-width: 19rem; color: #cee2d8; font: .85rem/1.45 system-ui, sans-serif; }
-.save-controls summary { cursor: pointer; width: fit-content; }
 .save-actions { display: flex; flex-wrap: wrap; gap: .35rem; margin: .5rem 0; }
 .save-actions button {
   color: #eaf1e9;
@@ -216,6 +211,7 @@ body { margin: 0; }
 }
 .save-actions button:disabled { opacity: .55; cursor: default; }
 .save-controls p { margin: .35rem 0; }
+.save-notice { max-width: 19rem; color: #cee2d8; font: .8rem/1.45 system-ui, sans-serif; }
 
 .focus-body {
   display: grid;
@@ -239,7 +235,26 @@ body { margin: 0; }
 .focus-body button.focus-primary { background: #345752; border-color: #a7c5bc; }
 .focus-body button:disabled { opacity: .55; cursor: default; }
 .focus-fields { display: grid; gap: .4rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.focus-pomodoro-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .focus-fields label { display: grid; gap: .2rem; align-content: space-between; }
 .focus-body input[type="number"] { width: 100%; box-sizing: border-box; }
 .focus-checkbox { display: flex; align-items: center; gap: .35rem; }
+
+.clock-display { display: flex; align-items: end; gap: .45rem; }
+.clock-menu-toggle {
+  display: grid;
+  place-items: center;
+  align-self: end;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #a7c5bc;
+  font: 1.45rem/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+.clock-menu-toggle[aria-expanded="true"] span { transform: rotate(180deg); }
+.focus-notice { margin: .45rem 0 0; color: #cee2d8; font: .85rem/1.4 system-ui, sans-serif; }
+.focus-fields { min-width: 0; border: 0; margin: 0; padding: 0; }
+.focus-fields legend { padding: 0 0 .25rem; }
+.focus-rounds input { margin-left: .4rem; max-width: 4rem; }

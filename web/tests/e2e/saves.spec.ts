@@ -1,10 +1,9 @@
-import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 
-async function openSaves(page: Page) {
+async function openIsland(page: Page) {
   await page.goto('/')
-  await page.getByText('저장', { exact: true }).click()
-  await expect(page.getByRole('button', { name: '지금 저장' })).toBeEnabled()
+  await expect(page.getByRole('button', { name: '메뉴 열기' })).toBeVisible()
+  await expect(page.locator('#eden-extra-menu').getByText('주민 7명')).toHaveCount(1)
 }
 
 async function storedTick(page: Page, slot: 'current' | 'previous' = 'current') {
@@ -24,59 +23,45 @@ async function storedTick(page: Page, slot: 'current' | 'previous' = 'current') 
   }), slot)
 }
 
-test('saves across tabs, verifies files, and recovers a corrupted latest save', async ({ page, context }) => {
-  await openSaves(page)
-  await page.getByRole('button', { name: '지금 저장' }).click()
-  await expect(page.getByText('지금까지의 진행을 저장했어요.')).toBeVisible()
-  const initial = (await storedTick(page))!
+async function loadedTick(page: Page) {
+  const checkpoint = await page.locator('html').getAttribute('data-loaded-checkpoint')
+  return checkpoint ? JSON.parse(checkpoint).tick as number : undefined
+}
 
-  const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: '파일로 내려받기' }).click()
-  const file = await download
-  const contents = await readFile((await file.path())!)
-  const importedTick = JSON.parse(JSON.parse(contents.toString()).checkpoint).tick as number
-  expect(file.suggestedFilename()).toBe('project-eden-save.json')
-
-  await page.getByRole('button', { name: '×10', exact: true }).click()
-  await expect(page.getByRole('button', { name: '×10', exact: true })).toHaveAttribute('aria-pressed', 'true')
-  await page.getByRole('button', { name: '주민 7명' }).click()
-  await expect(page.getByLabel('최근 결정')).toContainText('고를 확률')
-  await page.getByRole('button', { name: '지금 저장' }).click()
-  await expect.poll(() => storedTick(page)).toBeGreaterThan(initial)
-  await expect(page.getByRole('button', { name: '이전 저장 열기' })).toBeEnabled()
-
-  const latest = await storedTick(page)
-  await page.locator('input[type=file]').setInputFiles({
-    name: 'broken.json', mimeType: 'application/json', buffer: Buffer.from('{"format":"project-eden"}'),
-  })
-  await expect(page.getByText(/이 파일을 읽을 수 없어요/)).toBeVisible()
-  expect(await storedTick(page)).toBe(latest)
-
-  page.once('dialog', (dialog) => dialog.accept())
-  await page.locator('input[type=file]').setInputFiles({
-    name: 'project-eden-save.json', mimeType: 'application/json', buffer: contents,
-  })
-  await expect(page.getByText('파일에 있는 섬을 불러왔어요.')).toBeVisible()
-  expect(await storedTick(page)).toBe(importedTick)
-  expect(await storedTick(page, 'previous')).toBeGreaterThan(importedTick)
-
-  await page.close()
-  const reopened = await context.newPage()
+test('autosave resumes after reload and tab closure, and restores an intact backup', async ({ page, context }) => {
   await context.addInitScript(() => {
     const post = Worker.prototype.postMessage
     Worker.prototype.postMessage = function (message, options) {
-      if (message?.type === 'INIT') {
-        document.documentElement.dataset.loadedCheckpoint = message.payload.checkpoint ?? ''
-      }
+      if (message?.type === 'INIT') document.documentElement.dataset.loadedCheckpoint = message.payload.checkpoint ?? ''
       return Reflect.apply(post, this, [message, options])
     }
   })
-  await openSaves(reopened)
-  const restored = await reopened.locator('html').getAttribute('data-loaded-checkpoint')
-  expect(JSON.parse(restored!).tick).toBeGreaterThanOrEqual(importedTick)
+  await openIsland(page)
+  await expect(page.getByText('저장', { exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '지금 저장' })).toHaveCount(0)
+  await page.getByRole('button', { name: '메뉴 열기' }).click()
+  await page.getByRole('button', { name: '×10', exact: true }).click()
+  await expect.poll(() => storedTick(page), { timeout: 12_000 }).toBeGreaterThan(0)
+  const first = (await storedTick(page))!
+  await page.reload()
+  await expect.poll(() => loadedTick(page)).toBeGreaterThanOrEqual(first)
+  await expect.poll(() => storedTick(page, 'previous'), { timeout: 12_000 }).toBeGreaterThanOrEqual(first)
+  await page.close()
 
-  const previous = await storedTick(reopened, 'previous')
-  await reopened.evaluate(() => new Promise<void>((resolve, reject) => {
+  const inspector = await context.newPage()
+  await inspector.route('**/storage-fixture', (route) => route.fulfill({
+    contentType: 'text/html',
+    body: '<!doctype html><title>Storage fixture</title>',
+  }))
+  await inspector.goto('/storage-fixture')
+  const lastSaved = (await storedTick(inspector))!
+  const player = await context.newPage()
+  await openIsland(player)
+  await expect.poll(() => loadedTick(player)).toBe(lastSaved)
+  await player.close()
+
+  const previous = await storedTick(inspector, 'previous')
+  await inspector.evaluate(() => new Promise<void>((resolve, reject) => {
     const open = indexedDB.open('project-eden', 1)
     open.onerror = () => reject(open.error)
     open.onsuccess = () => {
@@ -92,20 +77,28 @@ test('saves across tabs, verifies files, and recovers a corrupted latest save', 
       tx.onabort = () => { db.close(); reject(tx.error) }
     }
   }))
-  await reopened.reload()
-  await reopened.getByText('저장', { exact: true }).click()
-  await expect(reopened.getByText(/이전 저장에서 이어왔어요/)).toBeVisible()
-  const recovered = await reopened.locator('html').getAttribute('data-loaded-checkpoint')
-  expect(JSON.parse(recovered!).tick).toBe(previous)
+  const recovered = await context.newPage()
+  await openIsland(recovered)
+  await expect(recovered.getByText(/이전 저장에서 이어왔어요/)).toBeVisible()
+  expect(await loadedTick(recovered)).toBe(previous)
 })
 
-test('a stale tab cannot overwrite the newest stored island', async ({ page, context }) => {
-  await openSaves(page)
+test('autosave in a stale tab cannot overwrite a newer save', async ({ page, context }) => {
+  await context.addInitScript(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: false })
+    // Trigger the save boundary explicitly so browser background throttling cannot pick the first writer.
+    const interval = window.setInterval
+    Object.defineProperty(window, 'setInterval', {
+      configurable: true,
+      value: (handler: TimerHandler, delay?: number, ...args: unknown[]) =>
+        interval(handler, delay === 5000 ? 86_400_000 : delay, ...args),
+    })
+  })
+  await openIsland(page)
   const other = await context.newPage()
-  await openSaves(other)
-  await other.getByRole('button', { name: '지금 저장' }).click()
-  await expect(other.getByText('지금까지의 진행을 저장했어요.')).toBeVisible()
-  await page.bringToFront()
-  await page.getByRole('button', { name: '지금 저장' }).click()
+  await openIsland(other)
+  await other.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))
+  await expect.poll(() => storedTick(other)).toBeDefined()
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))
   await expect(page.getByText(/다른 탭이나 기기에 더 최근 저장이 있어요/)).toBeVisible()
 })

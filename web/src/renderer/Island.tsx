@@ -94,12 +94,13 @@ const View = memo(function View() {
 interface IslandProps {
   people: readonly Person[]
   selectedId: PersonId | null
+  menuOpen: boolean
   speed: number
   paused: boolean
   onSelect: (id: PersonId) => void
 }
 
-export default function Island({ people, selectedId, speed, paused, onSelect }: IslandProps) {
+export default function Island({ people, selectedId, menuOpen, speed, paused, onSelect }: IslandProps) {
   const reset = useRef<(() => void) | null>(null)
   const [contextLost, setContextLost] = useState(false)
 
@@ -125,9 +126,9 @@ export default function Island({ people, selectedId, speed, paused, onSelect }: 
         <View />
         <Residents people={people} selectedId={selectedId} speed={speed} paused={paused} onSelect={onSelect} />
       </Canvas>
-      <button className="camera-reset" type="button" onClick={() => reset.current?.()}>
+      {menuOpen && <button className="camera-reset" type="button" onClick={() => reset.current?.()}>
         기본 시점으로
-      </button>
+      </button>}
     </>
   )
 }

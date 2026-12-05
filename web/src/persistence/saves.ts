@@ -1,7 +1,6 @@
 import { restoreWorld, serializeWorld } from '../domain/world/checkpoint'
 import type { WorldState } from '../domain/world/world'
 
-export const MAX_SAVE_BYTES = 2_000_000
 const databaseName = 'project-eden'
 const storeName = 'world-saves'
 const slotKey = 'island'
@@ -57,15 +56,6 @@ async function validateSave(value: unknown): Promise<ValidSave | null> {
   return world ? { world, file: file as SaveFile } : null
 }
 
-export async function readSaveFile(file: File) {
-  if (file.size > MAX_SAVE_BYTES) return null
-  try {
-    return await validateSave(JSON.parse(await file.text()))
-  } catch {
-    return null
-  }
-}
-
 function openDatabase() {
   return new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(databaseName, 1)
@@ -109,7 +99,6 @@ export async function loadSaves(backend: SaveBackend) {
   return {
     revision: slots?.revision ?? 0,
     current: current ?? previous,
-    previous: current ? previous : null,
     recovered: !current && !!previous,
     damaged: !!slots && !current && !previous,
   }
@@ -142,12 +131,3 @@ async function writeLocalSlots(expectedRevision: number, next: SaveSlots) {
 }
 
 export const localSaves: SaveBackend = { read: readLocalSlots, write: writeLocalSlots }
-
-export function downloadSave(save: ValidSave) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(save.file)], { type: 'application/json' }))
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = 'project-eden-save.json'
-  anchor.click()
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-}

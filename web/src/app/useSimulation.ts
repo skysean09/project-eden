@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { worldIdFor } from '../domain/base/ids'
-import type { SaveBackend, ValidSave } from '../persistence/saves'
+import type { SaveBackend } from '../persistence/saves'
 import {
   DEFAULT_WORLD_SEED,
   PROTOCOL_VERSION,
@@ -14,21 +14,17 @@ import { createSaveController, type SaveStatus } from './saveController'
 interface Controls {
   send: (command: Command) => void
   save: () => Promise<boolean>
-  exportFile: () => Promise<void>
-  replace: (checkpoint: ValidSave) => Promise<boolean>
-  recover: () => Promise<boolean>
 }
 
 export function useSimulation(backend: SaveBackend) {
   const [snapshot, setSnapshot] = useState<WorldSnapshot | null>(null)
   const [error, setError] = useState(false)
   const [attempt, setAttempt] = useState(0)
-  const [saveStatus, setSaveStatus] = useState<SaveStatus>({ busy: false, canRecover: false })
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>({ busy: false })
   const controls = useRef<Controls | null>(null)
 
   useEffect(() => {
     let active = true
-    let replacing = false
     let worker: Worker | undefined
     let latest: WorldSnapshot | null = null
     let timer: number | undefined
@@ -43,7 +39,7 @@ export function useSimulation(backend: SaveBackend) {
     }
 
     function autosave() {
-      if (latest && !replacing) void saves.save(latest.world)
+      if (latest) void saves.save(latest.world)
     }
 
     function syncVisibility() {
@@ -62,17 +58,6 @@ export function useSimulation(backend: SaveBackend) {
     function fail() {
       stop()
       setError(true)
-    }
-
-    async function replace(checkpoint: ValidSave) {
-      if (!latest || replacing) return false
-      replacing = true
-      const committed = await saves.save(latest.world, true, checkpoint)
-      if (committed && active) {
-        setSnapshot(null)
-        setAttempt((previous) => previous + 1)
-      } else replacing = false
-      return committed
     }
 
     async function boot() {
@@ -104,13 +89,7 @@ export function useSimulation(backend: SaveBackend) {
       worker.onmessageerror = fail
       controls.current = {
         send: command,
-        save: async () => latest && !replacing ? saves.save(latest.world, true) : false,
-        exportFile: async () => { if (latest) await saves.exportFile(latest.world) },
-        replace,
-        recover: async () => {
-          const backup = saves.getBackup()
-          return backup ? replace(backup) : false
-        },
+        save: async () => latest ? saves.save(latest.world) : false,
       }
       document.addEventListener('visibilitychange', syncVisibility)
       window.addEventListener('pagehide', autosave)
@@ -141,8 +120,5 @@ export function useSimulation(backend: SaveBackend) {
     snapshot, error, saveStatus, retry,
     send: (action: Command) => controls.current?.send(action),
     save: () => controls.current?.save(),
-    exportFile: () => controls.current?.exportFile(),
-    replace: (checkpoint: ValidSave) => controls.current?.replace(checkpoint),
-    recover: () => controls.current?.recover(),
   }
 }

@@ -6,6 +6,7 @@ test('seven residents expose their own live needs, traits, and limited observati
     Object.defineProperty(document, 'hidden', { configurable: true, value: true })
   })
   await page.goto('/')
+  await page.getByRole('button', { name: '메뉴 열기' }).click()
   await page.getByRole('button', { name: '주민 7명' }).click()
   const people = page.getByLabel('주민 선택')
   await expect(people.locator('option')).toHaveCount(7)

@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 
 export const clockTypes = [
   ['clock', '현재 시각'], ['timer', '타이머'], ['pomodoro', '뽀모도로'],
@@ -11,14 +11,7 @@ export function ClockMenu({ speedButtons, mode, select }: {
   mode: ClockType
   select: (type: ClockType) => void
 }) {
-  const scroller = useRef<HTMLDivElement>(null)
   const [page, setPage] = useState(0)
-
-  function show(index: number) {
-    const element = scroller.current
-    if (!element) return
-    element.scrollTo({ left: element.clientWidth * index })
-  }
 
   return (
     <div className="clock-menu">
@@ -26,7 +19,13 @@ export function ClockMenu({ speedButtons, mode, select }: {
         className="clock-menu-pages"
         role="group"
         aria-label="시계 메뉴"
-        ref={scroller}
+        onKeyDown={(event) => {
+          if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+          event.preventDefault()
+          const element = event.currentTarget
+          element.focus()
+          element.scrollTo({ left: event.key === 'ArrowRight' ? element.clientWidth : 0 })
+        }}
         onScroll={(event) => {
           const element = event.currentTarget
           setPage(element.scrollLeft >= element.clientWidth / 2 ? 1 : 0)
@@ -44,15 +43,6 @@ export function ClockMenu({ speedButtons, mode, select }: {
           </div>
         </div>
       </div>
-      <button
-        className="clock-menu-arrow"
-        type="button"
-        aria-label={page === 0 ? '시계 유형 보기' : '배속 보기'}
-        title={page === 0 ? '시계 유형 보기' : '배속 보기'}
-        onClick={() => show(page === 0 ? 1 : 0)}
-      >
-        <span aria-hidden="true">{page === 0 ? '›' : '‹'}</span>
-      </button>
     </div>
   )
 }

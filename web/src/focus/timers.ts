@@ -1,5 +1,6 @@
 export const SECOND = 1000
 export const MINUTE = 60 * SECOND
+export const MAX_POMODORO = 180 * MINUTE
 export const MAX_TIMER = (99 * 3600 + 59 * 60 + 59) * SECOND
 
 export type Countdown =
@@ -52,7 +53,7 @@ export function formatDuration(milliseconds: number) {
 }
 
 export function resetPomodoro(settings: PomodoroSettings): Pomodoro {
-  return { phase: 'focus', completed: 0, settings, clock: { status: 'ready', remaining: settings.focus * MINUTE } }
+  return { phase: 'focus', completed: 0, settings, clock: { status: 'ready', remaining: Math.round(settings.focus * MINUTE) } }
 }
 
 function nextPhase(pomodoro: Pomodoro): Pomodoro {
@@ -63,7 +64,7 @@ function nextPhase(pomodoro: Pomodoro): Pomodoro {
     ...pomodoro,
     phase: next,
     completed: count,
-    clock: { status: 'ready', remaining: settings[next] * MINUTE },
+    clock: { status: 'ready', remaining: Math.round(settings[next] * MINUTE) },
   }
 }
 
@@ -94,12 +95,13 @@ export function advanceTimers(timers: FocusTimers, now: number): FocusTimers {
       nextPomodoro = { ...pomodoro, clock: { status: 'finished', remaining: 0 } }
     } else {
       const { settings } = pomodoro
-      const cycle = (settings.rounds * settings.focus + (settings.rounds - 1) * settings.short + settings.long) * MINUTE
+      const cycle = settings.rounds * Math.round(settings.focus * MINUTE)
+        + (settings.rounds - 1) * Math.round(settings.short * MINUTE) + Math.round(settings.long * MINUTE)
       let deadline = pomodoro.clock.deadline
       deadline += Math.floor((now - deadline) / cycle) * cycle
       do {
         nextPomodoro = nextPhase(nextPomodoro)
-        deadline += settings[nextPomodoro.phase] * MINUTE
+        deadline += Math.round(settings[nextPomodoro.phase] * MINUTE)
       } while (deadline <= now)
       nextPomodoro = { ...nextPomodoro, clock: { status: 'running', deadline } }
     }

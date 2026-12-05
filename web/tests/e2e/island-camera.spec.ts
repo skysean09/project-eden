@@ -10,6 +10,7 @@ test('camera rotation, pan and zoom change the island view and reset restores fr
   const canvas = page.locator('canvas')
   await expect(canvas).toHaveAttribute('tabindex', '0')
   const reset = page.getByRole('button', { name: '기본 시점으로' })
+  await page.getByRole('button', { name: '메뉴 열기' }).click()
   await reset.click()
   const initial = (await savedView(page))!
   const initialImage = await canvas.screenshot()
@@ -44,6 +45,7 @@ test('camera rotation, pan and zoom change the island view and reset restores fr
   }
 
   await page.setViewportSize({ width: 390, height: 540 })
+  await page.getByRole('button', { name: '메뉴 열기' }).click()
   await reset.click()
   await expect.poll(async () => (await savedView(page))?.[6]).toBeCloseTo(1)
   expect((await savedView(page))?.slice(0, 3)).toEqual(initial.slice(0, 3))
@@ -83,6 +85,7 @@ test.describe('touch controls', () => {
     await page.goto('/')
     const canvas = page.locator('canvas')
     await expect(canvas).toHaveAttribute('tabindex', '0')
+    await page.getByRole('button', { name: '메뉴 열기' }).tap()
     await page.getByRole('button', { name: '기본 시점으로' }).tap()
     const initial = (await savedView(page))!
     const area = (await canvas.boundingBox())!
