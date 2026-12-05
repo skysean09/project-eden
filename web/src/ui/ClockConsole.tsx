@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Clock } from './Clock'
 import { ClockMenu, type ClockType } from './ClockMenu'
 import { useFocusTimers } from '../focus/useFocusTimers'
@@ -101,11 +101,21 @@ export function ClockConsole({ speedButtons, menuOpen, setMenuOpen }: {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const toggle = useRef<HTMLButtonElement>(null)
 
-  function hideMenu() {
+  const hideMenu = useCallback(() => {
     setSettingsOpen(false)
     setMenuOpen(false)
     toggle.current?.focus()
-  }
+  }, [setMenuOpen])
+
+  useEffect(() => {
+    if (!menuOpen) return
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !event.defaultPrevented) hideMenu()
+    }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [hideMenu, menuOpen])
+
   const { timer, timerDuration, pomodoro } = timers
   const timerTime = formatDuration(remainingTime(timer, time))
   const pomodoroTime = formatDuration(remainingTime(pomodoro.clock, time))

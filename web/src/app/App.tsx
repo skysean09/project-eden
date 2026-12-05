@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from 'react'
+import { ControlsGuide } from '../ui/ControlsGuide'
 import { ClockConsole } from '../ui/ClockConsole'
 import { ResidentInspector } from '../ui/ResidentInspector'
 import type { PersonId } from '../domain/agents/person'
@@ -51,6 +52,7 @@ function IslandGame({ account }: { account: ReturnType<typeof useCloudAccount> }
             </>
           )}
           {snapshot && <ResidentInspector world={snapshot.world} selectedId={selectedId} onSelect={setSelectedId} />}
+          <ControlsGuide />
         </div>
         {!account.userId && saveStatus.message && <p className="save-notice" role="status">{saveStatus.message}</p>}
       </section>
