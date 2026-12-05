@@ -88,3 +88,25 @@ body { margin: 0; }
   .clock-time { font-size: 2.35rem; }
   .island-panel { height: auto; min-height: 9rem; }
 }
+
+.world-time {
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 1rem;
+  color: #b3d0c4;
+  font: .85rem/1.5 system-ui, sans-serif;
+}
+
+.world-time summary { cursor: pointer; }
+.world-time p { margin: .5rem 0; }
+.world-time-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+.world-time button {
+  border: 1px solid #849e98;
+  border-radius: .4rem;
+  padding: .3rem .65rem;
+  background: #1c3840;
+  color: #eaf1e9;
+  font: inherit;
+  cursor: pointer;
+}
+.world-time button:disabled { opacity: .55; cursor: default; }

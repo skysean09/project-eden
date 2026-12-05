@@ -1,0 +1,120 @@
+import {
+  PROTOCOL_VERSION,
+  type PauseReason,
+  type RejectionReason,
+  type WorkerResponse,
+} from '../../protocols/simulation'
+import { advanceWorldHour, createWorld, type WorldHourTick, type WorldState } from '../world/world'
+
+type ResponseBody = PickResponse<WorkerResponse>
+type PickResponse<T> = T extends WorkerResponse ? Pick<T, 'type' | 'payload'> : never
+
+export class SimulationSession {
+  private world: WorldState | null = null
+  private readonly pausedBy = new Set<PauseReason>()
+  private latestMessageId = 0
+  private sequence = 0
+
+  get running() {
+    return this.world !== null && this.pausedBy.size === 0
+  }
+
+  handle(request: unknown): WorkerResponse[] {
+    if (typeof request !== 'object' || request === null) {
+      return this.reject(null, 'INVALID_COMMAND')
+    }
+
+    const messageId = 'messageId' in request && typeof request.messageId === 'number'
+      && Number.isSafeInteger(request.messageId) && request.messageId > 0 ? request.messageId : null
+    if (!('protocolVersion' in request) || request.protocolVersion !== PROTOCOL_VERSION) {
+      return this.reject(messageId, 'UNSUPPORTED_PROTOCOL')
+    }
+    if (messageId === null || messageId <= this.latestMessageId) {
+      return this.reject(messageId, 'OUT_OF_ORDER')
+    }
+    this.latestMessageId = messageId
+
+    const payload = 'payload' in request ? request.payload : null
+    if ('type' in request && request.type === 'INIT') {
+      if (this.world) return this.reject(messageId, 'ALREADY_INITIALIZED')
+      if (typeof payload !== 'object' || payload === null
+        || !('seed' in payload) || typeof payload.seed !== 'string'
+        || payload.seed.length === 0 || payload.seed.length > 128
+        || !('hidden' in payload) || typeof payload.hidden !== 'boolean') {
+        return this.reject(messageId, 'INVALID_INIT')
+      }
+
+      this.world = createWorld(payload.seed)
+      if (payload.hidden) this.pausedBy.add('hidden')
+      return [
+        this.response(messageId, { type: 'READY', payload: { seed: this.world.seed } }),
+        this.snapshot(messageId),
+      ]
+    }
+
+    if (!this.world || !('worldId' in request) || request.worldId !== this.world.worldId) {
+      return this.reject(messageId, 'WRONG_WORLD')
+    }
+    if (!('type' in request) || request.type !== 'COMMAND'
+      || typeof payload !== 'object' || payload === null || !('type' in payload)) {
+      return this.reject(messageId, 'INVALID_COMMAND')
+    }
+
+    switch (payload.type) {
+      case 'PAUSE':
+      case 'RESUME': {
+        const reason = 'reason' in payload ? payload.reason : null
+        if (reason !== 'user' && reason !== 'hidden') return this.reject(messageId, 'INVALID_COMMAND')
+        if (payload.type === 'PAUSE') this.pausedBy.add(reason)
+        else this.pausedBy.delete(reason)
+        return this.commit(messageId, [])
+      }
+      case 'STEP_HOUR':
+        if (!this.pausedBy.has('user') || this.pausedBy.has('hidden')) {
+          return this.reject(messageId, 'STEP_REQUIRES_USER_PAUSE')
+        }
+        return this.commit(messageId, [this.advance()])
+      case 'REQUEST_SNAPSHOT':
+        return [this.snapshot(messageId)]
+      default:
+        return this.reject(messageId, 'INVALID_COMMAND')
+    }
+  }
+
+  tick(): WorkerResponse[] {
+    return this.running ? this.commit(null, [this.advance()]) : []
+  }
+
+  private advance(): WorldHourTick {
+    const result = advanceWorldHour(this.world!)
+    this.world = result.state
+    return result.event
+  }
+
+  private commit(messageId: number | null, events: readonly WorldHourTick[]): WorkerResponse[] {
+    return [
+      this.response(messageId, { type: 'COMMAND_COMMITTED', payload: { events } }),
+      this.snapshot(messageId),
+    ]
+  }
+
+  private snapshot(messageId: number | null): WorkerResponse {
+    const pausedBy = [...this.pausedBy].sort()
+    return this.response(messageId, { type: 'SNAPSHOT', payload: { world: this.world!, pausedBy } })
+  }
+
+  private reject(messageId: number | null, reason: RejectionReason): WorkerResponse[] {
+    return [this.response(messageId, { type: 'COMMAND_REJECTED', payload: { reason } })]
+  }
+
+  private response(messageId: number | null, body: ResponseBody): WorkerResponse {
+    return {
+      ...body,
+      protocolVersion: PROTOCOL_VERSION,
+      sequence: ++this.sequence,
+      messageId,
+      worldId: this.world?.worldId ?? null,
+      tick: this.world?.tick ?? null,
+    }
+  }
+}
