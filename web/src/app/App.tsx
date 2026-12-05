@@ -1,6 +1,5 @@
 import { lazy, Suspense, useState } from 'react'
-import { FocusPanel } from '../ui/FocusPanel'
-import { Clock } from '../ui/Clock'
+import { ClockConsole } from '../ui/ClockConsole'
 import { ResidentInspector } from '../ui/ResidentInspector'
 import type { PersonId } from '../domain/agents/person'
 import { useCloudAccount } from './useCloudAccount'
@@ -26,10 +25,10 @@ function IslandGame({ account }: { account: ReturnType<typeof useCloudAccount> }
         <h1>Project.Eden</h1>
         <p>살아 움직이는 섬</p>
       </header>
-      <section className="clock-panel" aria-label="현지 시각">
-        <Clock />
-        <FocusPanel />
-        <WorldSpeed speed={snapshot?.speed ?? null} error={error} send={send} retry={retry} />
+      <section className="clock-panel" aria-label="시계와 시간 조작">
+        <ClockConsole speedButtons={
+          <WorldSpeed speed={snapshot?.speed ?? null} error={error} send={send} retry={retry} />
+        } />
         {account.userId ? (
           <div className="save-controls">
             <p>{saveStatus.message ?? (saveStatus.savedAt ? 'Google 계정에 자동 저장됐어요.' : 'Google 계정으로 연결됐어요.')}</p>

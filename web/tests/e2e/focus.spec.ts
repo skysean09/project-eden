@@ -1,14 +1,22 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+
+async function chooseClock(page: Page, name: string) {
+  const next = page.getByRole('button', { name: '시계 유형 보기' })
+  if (await next.isVisible()) await next.click()
+  await page.getByRole('button', { name, exact: true }).click()
+}
 
 test('short timer pauses and resumes after a reload independently of island speed', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 740 })
   await page.clock.install({ time: new Date('2026-12-05T12:00:00Z') })
   await page.goto('/')
-  await page.getByText('집중 도구', { exact: true }).click()
+  await chooseClock(page, '타이머')
+  await page.getByRole('button', { name: '시간 설정' }).click()
   const remaining = page.getByRole('timer', { name: '타이머 남은 시간' })
   await page.getByRole('spinbutton', { name: '분', exact: true }).fill('0')
   await page.getByRole('spinbutton', { name: '초', exact: true }).fill('15')
   await page.getByRole('button', { name: '타이머 시작' }).click()
+  await page.getByRole('button', { name: '배속 보기' }).click()
   await page.getByRole('button', { name: '×50', exact: true }).click()
   await page.clock.fastForward(3000)
   await expect(remaining).toHaveText(/00:1[12]/)
@@ -18,7 +26,6 @@ test('short timer pauses and resumes after a reload independently of island spee
   await expect(remaining).toHaveText(paused!)
 
   await page.reload()
-  await page.locator('.focus-panel summary').click()
   await expect(remaining).toHaveText(paused!)
   await page.getByRole('button', { name: '이어서 시작' }).click()
   await page.evaluate(() => {
@@ -37,8 +44,8 @@ test('short timer pauses and resumes after a reload independently of island spee
 test('Pomodoro advances through editable focus and break periods', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-12-05T12:00:00Z') })
   await page.goto('/')
-  await page.getByText('집중 도구', { exact: true }).click()
-  await page.getByRole('button', { name: '뽀모도로', exact: true }).click()
+  await chooseClock(page, '뽀모도로')
+  await page.getByRole('button', { name: '시간 설정' }).click()
   const remaining = page.getByRole('timer', { name: '뽀모도로 남은 시간' })
   await expect(remaining).toHaveText('25:00')
   await page.getByRole('spinbutton', { name: '집중(분)', exact: true }).fill('1')
@@ -48,12 +55,32 @@ test('Pomodoro advances through editable focus and break periods', async ({ page
   await page.clock.fastForward(62_000)
   await expect(page.getByRole('status').filter({ hasText: '집중 시간이 끝났어요.' })).toBeVisible()
   await page.getByRole('button', { name: '휴식 시작' }).click()
-  await expect(page.locator('.focus-phase')).toHaveText('긴 휴식')
+  await expect(page.locator('.clock-date')).toHaveText('긴 휴식')
   await expect(remaining).toHaveText('02:00')
   await page.getByRole('button', { name: '처음부터' }).click()
+  await page.getByRole('button', { name: '시간 설정' }).click()
   await page.getByRole('checkbox', { name: '집중과 휴식 자동 전환' }).check()
   await page.getByRole('button', { name: '집중 시작' }).click()
   await page.clock.fastForward(63_000)
-  await expect(page.locator('.focus-phase')).toHaveText('긴 휴식')
+  await expect(page.locator('.clock-date')).toHaveText('긴 휴식')
   await expect(remaining).toHaveText(/01:5[6-8]/)
+})
+
+
+test('horizontal scroll switches menus and each clock type replaces the main readout', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 600 })
+  await page.goto('/')
+  const menu = page.getByRole('group', { name: '시계 메뉴' })
+  const clock = page.locator('time.clock-time')
+  await expect(clock).toBeVisible()
+  await menu.hover()
+  await page.mouse.wheel(400, 0)
+  await expect(page.getByRole('group', { name: '시계 유형' })).toBeVisible()
+  await page.getByRole('button', { name: '타이머', exact: true }).click()
+  await expect(clock).toHaveCount(0)
+  await expect(page.getByRole('timer', { name: '타이머 남은 시간' })).toHaveClass('clock-time')
+  await page.getByRole('button', { name: '현재 시각', exact: true }).click()
+  await expect(clock).toBeVisible()
+  await page.mouse.wheel(-400, 0)
+  await expect(page.getByRole('button', { name: '×1', exact: true })).toBeVisible()
 })
