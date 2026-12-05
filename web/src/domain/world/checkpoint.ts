@@ -1,3 +1,5 @@
+import { planWalk } from '../agents/walking'
+import type { Position } from '../agents/person'
 import { PULSE_TRAIT_IDS } from '../agents/person'
 import { worldIdFor } from '../base/ids'
 import { INITIAL_FOOD_UNITS } from './food'
@@ -15,7 +17,7 @@ function inUnitInterval(value: unknown) {
   return typeof value === 'number' && value >= 0 && value <= 1
 }
 
-function validPosition(value: unknown) {
+function validPosition(value: unknown): value is Position {
   return record(value) && Number.isFinite(value.x) && Number.isFinite(value.z)
 }
 
@@ -34,6 +36,7 @@ function validTrace(value: unknown, actorId: string, worldId: string, tick: numb
     || !natural(value.chosenIndex) || value.chosenIndex >= value.considered.length
     || !record(value.outcome)) return false
   const failures = ['UNKNOWN_ACTOR', 'OUT_OF_REACH', 'NO_FOOD', 'UNSAFE_DESTINATION']
+  if (value.outcome.walking !== undefined && (value.outcome.ok !== true || value.outcome.walking !== true)) return false
   if (value.outcome.ok !== true && (value.outcome.ok !== false
     || typeof value.outcome.reason !== 'string' || !failures.includes(value.outcome.reason))) return false
 
@@ -100,8 +103,9 @@ export function restoreWorld(checkpoint: unknown, seed: string): WorldState | nu
     }
   }
   const legacyResidents = raw.schemaVersion === 2 && raw.definitionVersion === 'm04'
-  const currentResidents = raw.schemaVersion === 3 && raw.definitionVersion === 'm05'
-  if ((!legacyResidents && !currentResidents)
+  const previousResidents = raw.schemaVersion === 3 && raw.definitionVersion === 'm05'
+  const currentResidents = raw.schemaVersion === 4 && raw.definitionVersion === 'm06'
+  if ((!legacyResidents && !previousResidents && !currentResidents)
     || !record(raw.resourceLedger) || !natural(raw.resourceLedger.consumedFoodUnits)
     || !Array.isArray(raw.resourceLedger.foodPatches) || !Array.isArray(raw.people)
     || raw.people.length !== 7) return null
@@ -131,6 +135,20 @@ export function restoreWorld(checkpoint: unknown, seed: string): WorldState | nu
       || !record(person.learning) || person.learning.status !== 'notImplemented'
       || !validTrace(person.decisionTrace, person.id, worldId, raw.tick)) return null
 
+    const trace = person.decisionTrace as { outcome?: { walking?: true }; considered?: { action: { target?: Position } }[]; chosenIndex?: number }
+    if (person.walk !== undefined) {
+      const walk = person.walk
+      if (!currentResidents || !record(walk) || walk.startTick !== raw.tick
+        || !Array.isArray(walk.path) || walk.path.length < 2 || walk.path.length > 30
+        || !walk.path.every(validPosition) || !trace.outcome?.walking) return null
+      const target = trace.considered?.[trace.chosenIndex ?? -1]?.action.target
+      const expected = target && planWalk(person.position, target)
+      if (!expected || expected.length !== walk.path.length) return null
+      for (const [index, point] of expected.entries()) {
+        if (point.x !== walk.path[index].x || point.z !== walk.path[index].z) return null
+      }
+    } else if (trace.outcome?.walking) return null
+
     for (const [id, belief] of Object.entries(person.beliefs)) {
       if (!patchPositions.has(id) || !record(belief) || belief.subjectId !== id || belief.source !== 'observation'
         || !natural(belief.estimatedUnits) || !inUnitInterval(belief.confidence)
@@ -144,5 +162,5 @@ export function restoreWorld(checkpoint: unknown, seed: string): WorldState | nu
   }
 
   if (units !== INITIAL_FOOD_UNITS) return null
-  return { ...raw, schemaVersion: 3, definitionVersion: 'm05' } as unknown as WorldState
+  return { ...raw, schemaVersion: 4, definitionVersion: 'm06' } as unknown as WorldState
 }

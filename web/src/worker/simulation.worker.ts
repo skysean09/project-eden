@@ -6,31 +6,35 @@ import type { WorkerResponse } from '../protocols/simulation'
 
 const worker = self as unknown as DedicatedWorkerGlobalScope
 const session = new SimulationSession()
-let timer: number | undefined
+let pending: { id: number; started: number; hourMillis: number } | undefined
+let remainingHour = 1
 
 function publish(responses: WorkerResponse[]) {
   for (const response of responses) worker.postMessage(response)
 }
 
 function syncTimer() {
-  if (!session.running) {
-    if (timer !== undefined) worker.clearTimeout(timer)
-    timer = undefined
-  } else if (timer === undefined) {
-    timer = worker.setTimeout(() => {
-      timer = undefined
-      publish(session.tick())
-      syncTimer()
-    }, MILLIS_PER_WORLD_HOUR / session.speed)
+  const hourMillis = MILLIS_PER_WORLD_HOUR / session.speed
+  if (pending && (!session.running || pending.hourMillis !== hourMillis)) {
+    // Keep elapsed visible time across pause and speed changes.
+    const elapsed = worker.performance.now() - pending.started
+    remainingHour = Math.max(0, remainingHour - elapsed / pending.hourMillis)
+    worker.clearTimeout(pending.id)
+    pending = undefined
   }
+  if (!session.running || pending) return
+
+  const started = worker.performance.now()
+  const id = worker.setTimeout(() => {
+    pending = undefined
+    remainingHour = 1
+    publish(session.tick())
+    syncTimer()
+  }, remainingHour * hourMillis)
+  pending = { id, started, hourMillis }
 }
 
 worker.addEventListener('message', (event: MessageEvent<unknown>) => {
-  const previousSpeed = session.speed
   publish(session.handle(event.data))
-  if (timer !== undefined && previousSpeed !== session.speed) {
-    worker.clearTimeout(timer)
-    timer = undefined
-  }
   syncTimer()
 })

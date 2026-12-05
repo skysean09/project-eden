@@ -92,7 +92,7 @@ test('migration keeps M02 identity and time, and invalid inventory is rejected',
   const legacy = { seed, tick, simTimeMinutes, regions, rngStates, worldId, schemaVersion: 1, definitionVersion: 'm02' }
   expect(load(JSON.stringify(legacy)).responses.at(-1)).toMatchObject({
     type: 'SNAPSHOT',
-    payload: { world: { worldId, tick, simTimeMinutes, rngStates, schemaVersion: 3 } },
+    payload: { world: { worldId, tick, simTimeMinutes, rngStates, schemaVersion: 4 } },
   })
   const corrupted = { ...legacy, schemaVersion: 2, definitionVersion: 'm04', people: world.people,
     resourceLedger: { ...world.resourceLedger, consumedFoodUnits: 3 } }

@@ -9,7 +9,7 @@ test('camera rotation, pan and zoom change the island view and reset restores fr
   await page.goto('/')
   const canvas = page.locator('canvas')
   await expect(canvas).toHaveAttribute('tabindex', '0')
-  const reset = page.getByRole('button', { name: '시점 초기화' })
+  const reset = page.getByRole('button', { name: '기본 시점으로' })
   await reset.click()
   const initial = (await savedView(page))!
   const initialImage = await canvas.screenshot()
@@ -53,6 +53,14 @@ test('camera rotation, pan and zoom change the island view and reset restores fr
 })
 
 test('water animates and respects reduced-motion settings', async ({ page }) => {
+  await page.addInitScript(() => {
+    // Hold the world at its first tick so resident movement does not alter water comparisons.
+    const post = Worker.prototype.postMessage
+    Worker.prototype.postMessage = function (message, options) {
+      const request = message?.type === 'INIT' ? { ...message, payload: { ...message.payload, hidden: true } } : message
+      return Reflect.apply(post, this, [request, options])
+    }
+  })
   await page.goto('/')
   const canvas = page.locator('canvas')
   await expect(canvas).toHaveAttribute('tabindex', '0')
@@ -75,7 +83,7 @@ test.describe('touch controls', () => {
     await page.goto('/')
     const canvas = page.locator('canvas')
     await expect(canvas).toHaveAttribute('tabindex', '0')
-    await page.getByRole('button', { name: '시점 초기화' }).tap()
+    await page.getByRole('button', { name: '기본 시점으로' }).tap()
     const initial = (await savedView(page))!
     const area = (await canvas.boundingBox())!
     const x = Math.round(area.x + area.width / 2)

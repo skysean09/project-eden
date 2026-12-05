@@ -2,6 +2,7 @@ import { seedStream } from '../base/random'
 import { observeFood } from '../world/food'
 import {
   executeResidentAction,
+  type MovementStarted,
   type ResidentActionEvent,
   type ResidentActionFailed,
 } from '../world/residentActions'
@@ -19,7 +20,7 @@ export function runResidentDecisions(start: WorldState) {
   })
 
   let state = start
-  const events: (ResidentActionEvent | ResidentActionFailed)[] = []
+  const events: (ResidentActionEvent | ResidentActionFailed | MovementStarted)[] = []
   // All intentions use the same observed moment; actual inventory is checked at commit time.
   for (const { action, trace } of intentions) {
     const result = executeResidentAction(state, action)
@@ -41,7 +42,9 @@ export function runResidentDecisions(start: WorldState) {
           : person
         return {
           ...updated,
-          decisionTrace: { ...trace, outcome: result.ok ? { ok: true } : { ok: false, reason: result.reason } },
+          decisionTrace: { ...trace, outcome: result.ok
+            ? (result.event.type === 'MOVEMENT_STARTED' ? { ok: true, walking: true } : { ok: true })
+            : { ok: false, reason: result.reason } },
         }
       }),
     }

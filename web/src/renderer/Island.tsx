@@ -2,25 +2,10 @@ import { Canvas } from '@react-three/fiber'
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { groundHeight, makeTerrain } from './terrain'
 import { IslandCamera } from './IslandCamera'
+import { cottages, rocks, trees } from '../domain/world/islandLayout'
 import { Water } from './Water'
 import { Residents } from './Residents'
 import type { Person, PersonId } from '../domain/agents/person'
-
-const trees = [
-  [-3.6, -1.12, .81], [-3.05, -1.49, 1.2], [-2.49, -1.79, 1.45],
-  [-2.1, -1.08, 1.18], [-1.65, -1.75, 1.34], [-1.15, -2.08, .86],
-  [-.55, -2.49, 1.1], [.16, -2.39, .83], [1.03, -2.35, 1],
-  [1.88, -2.29, 1.05], [2.95, -1.71, 1.22], [3.39, -1.13, .86],
-  [3.68, -.52, 1.1], [3.1, .12, .84], [2.32, -.94, 1.1],
-  [-3.13, .4, .98], [-2.7, .79, .82], [-2.32, .44, .7],
-  [1.26, 1.58, .75], [1.84, 1.49, .95], [-.18, 2.22, .72],
-]
-
-const cottages = [
-  [-.92, .26, .24, '#ca8d74'],
-  [.13, -.66, -.27, '#d49779'],
-  [.75, .55, .33, '#b87769'],
-] as const
 
 function Tree({ x, z, scale, index }: { x: number; z: number; scale: number; index: number }) {
   const palette = ['#427964', '#568c70', '#709b72', '#9da974']
@@ -96,7 +81,7 @@ const View = memo(function View() {
           </mesh>
         )
       })}
-      {[[-3.17, 1.15], [-2.81, 1.31], [2.77, .7], [3.12, .85], [.99, 2.1]].map(([x, z], index) => (
+      {rocks.map(([x, z], index) => (
         <mesh key={x} position={[x, groundHeight(x, z) - .05, z]} rotation-y={index * .6} scale={[.29, .21, .22]}>
           <dodecahedronGeometry args={[1, 0]} />
           <meshStandardMaterial color="#a6aca0" flatShading />
@@ -109,10 +94,12 @@ const View = memo(function View() {
 interface IslandProps {
   people: readonly Person[]
   selectedId: PersonId | null
+  speed: number
+  paused: boolean
   onSelect: (id: PersonId) => void
 }
 
-export default function Island({ people, selectedId, onSelect }: IslandProps) {
+export default function Island({ people, selectedId, speed, paused, onSelect }: IslandProps) {
   const reset = useRef<(() => void) | null>(null)
   const [contextLost, setContextLost] = useState(false)
 
@@ -136,10 +123,10 @@ export default function Island({ people, selectedId, onSelect }: IslandProps) {
       >
         <IslandCamera resetRef={reset} />
         <View />
-        <Residents people={people} selectedId={selectedId} onSelect={onSelect} />
+        <Residents people={people} selectedId={selectedId} speed={speed} paused={paused} onSelect={onSelect} />
       </Canvas>
       <button className="camera-reset" type="button" onClick={() => reset.current?.()}>
-        시점 초기화
+        기본 시점으로
       </button>
     </>
   )

@@ -3,7 +3,7 @@ import { ResidentDecision } from './ResidentDecision'
 import type { WorldState } from '../domain/world/world'
 
 const displayedTraits = [
-  ['curiosity', '호기심'], ['attention', '주의력'], ['risk_tolerance', '위험 감수'], ['diligence', '성실함'],
+  ['curiosity', '호기심'], ['attention', '집중력'], ['risk_tolerance', '모험심'], ['diligence', '성실함'],
 ] as const satisfies ReadonlyArray<readonly [PulseTraitId, string]>
 
 function percent(value: number) {
@@ -31,7 +31,7 @@ export function ResidentInspector({ world, selectedId, onSelect }: ResidentInspe
       {selected && (
         <div className="resident-card">
           <label>
-            살펴볼 주민
+            주민 선택
             <select value={selected.id} onChange={(event) => {
               const person = world.people.find(({ id }) => id === event.target.value)
               if (person) onSelect(person.id)
@@ -40,23 +40,23 @@ export function ResidentInspector({ world, selectedId, onSelect }: ResidentInspe
             </select>
           </label>
           <ResidentDecision trace={selected.decisionTrace} />
-          <dl className="resident-observations" aria-label="욕구와 소지품">
+          <dl className="resident-observations" aria-label="몸 상태와 소지품">
             <div><dt>배고픔</dt><dd>{percent(selected.needs.hunger)}</dd></div>
             <div><dt>피로</dt><dd>{percent(selected.needs.fatigue)}</dd></div>
-            <div><dt>가진 먹을거리</dt><dd>{selected.foodUnits}개</dd></div>
+            <div><dt>가방 속 먹을거리</dt><dd>{selected.foodUnits}개</dd></div>
           </dl>
           <dl className="resident-observations" aria-label="대표 성향">
             {displayedTraits.map(([id, label]) => (
               <div key={id}><dt>{label}</dt><dd>{percent(selected.traits[id])}</dd></div>
             ))}
           </dl>
-          <p className="resident-field-label">관측한 먹을거리</p>
+          <p className="resident-field-label">발견한 채집터</p>
           <ul>
-            {Object.keys(selected.beliefs).length === 0 && <li>관측 기록 없음</li>}
+            {Object.keys(selected.beliefs).length === 0 && <li>아직 발견한 채집터가 없어요.</li>}
             {world.resourceLedger.foodPatches.map((patch, index) => {
               const belief = selected.beliefs[patch.id]
               return belief && (
-                <li key={patch.id}>먹을거리 터 {index + 1} · 약 {belief.estimatedUnits}개 · 확신 {percent(belief.confidence)}</li>
+                <li key={patch.id}>{index === 0 ? "서쪽" : "동쪽"} 채집터 · 약 {belief.estimatedUnits}개 · 확신도 {percent(belief.confidence)}</li>
               )
             })}
           </ul>

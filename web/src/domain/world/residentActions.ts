@@ -1,5 +1,5 @@
 import { unitInterval } from '../agents/person'
-import { inSettlement, MAX_WALK_STEP } from '../agents/settlement'
+import { planWalk, type Walk } from '../agents/walking'
 import type { ResidentAction, ActionFailure } from '../decisions/types'
 import { distance, FOOD_REACH, observeFood } from './food'
 import type { WorldState } from './world'
@@ -8,6 +8,14 @@ export type ResidentActionEvent = ResidentAction & {
   readonly tick: number
   readonly simTimeMinutes: number
   readonly units?: 1
+}
+
+export interface MovementStarted {
+  readonly type: 'MOVEMENT_STARTED'
+  readonly actorId: ResidentAction['actorId']
+  readonly walk: Walk
+  readonly tick: number
+  readonly simTimeMinutes: number
 }
 
 export interface ResidentActionFailed {
@@ -19,7 +27,7 @@ export interface ResidentActionFailed {
 }
 
 type ActionResult =
-  | { readonly ok: true; readonly state: WorldState; readonly event: ResidentActionEvent }
+  | { readonly ok: true; readonly state: WorldState; readonly event: ResidentActionEvent | MovementStarted }
   | { readonly ok: false; readonly reason: ActionFailure }
 
 export function executeResidentAction(world: WorldState, action: ResidentAction): ActionResult {
@@ -61,16 +69,16 @@ export function executeResidentAction(world: WorldState, action: ResidentAction)
     case 'REST':
       updatedPerson = { ...person, needs: { ...person.needs, fatigue: unitInterval(person.needs.fatigue - .23) } }
       break
-    case 'EXPLORE':
-      if (!inSettlement(action.target) || distance(person.position, action.target) > MAX_WALK_STEP + 1e-9) {
-        return { ok: false, reason: 'UNSAFE_DESTINATION' }
+    case 'EXPLORE': {
+      const path = planWalk(person.position, action.target)
+      if (!path) return { ok: false, reason: 'UNSAFE_DESTINATION' }
+      const walk = { startTick: world.tick, path }
+      return {
+        ok: true,
+        state: { ...world, people: world.people.map((item) => item === person ? { ...person, walk } : item) },
+        event: { type: 'MOVEMENT_STARTED', actorId: person.id, walk, tick: world.tick, simTimeMinutes: world.simTimeMinutes },
       }
-      updatedPerson = observeFood({
-        ...person,
-        position: action.target,
-        needs: { ...person.needs, fatigue: unitInterval(person.needs.fatigue + .035) },
-      }, ledger, world.simTimeMinutes)
-      break
+    }
   }
 
   return {
@@ -78,4 +86,23 @@ export function executeResidentAction(world: WorldState, action: ResidentAction)
     state: { ...world, resourceLedger: ledger, people: world.people.map((item) => item === person ? updatedPerson : item) },
     event: { ...action, tick: world.tick, simTimeMinutes: world.simTimeMinutes, ...(units === 1 ? { units } : {}) },
   }
+}
+
+
+export function completeWalks(world: WorldState) {
+  const events: ResidentActionEvent[] = []
+  const people = world.people.map((person) => {
+    if (!person.walk || person.walk.startTick >= world.tick) return person
+    const position = person.walk.path.at(-1)!
+    events.push({
+      type: 'EXPLORE', actorId: person.id, target: position, tick: world.tick, simTimeMinutes: world.simTimeMinutes,
+    })
+    return {
+      ...person,
+      walk: undefined,
+      position,
+      needs: { ...person.needs, fatigue: unitInterval(person.needs.fatigue + .035) },
+    }
+  })
+  return { state: { ...world, people }, events }
 }

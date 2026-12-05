@@ -21,5 +21,5 @@ export interface DecisionTrace {
   readonly sourceTick: number
   readonly chosenIndex: number
   readonly considered: readonly ConsideredAction[]
-  readonly outcome: { readonly ok: true } | { readonly ok: false; readonly reason: ActionFailure }
+  readonly outcome: { readonly ok: true; readonly walking?: true } | { readonly ok: false; readonly reason: ActionFailure }
 }

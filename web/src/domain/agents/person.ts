@@ -1,5 +1,6 @@
 import { entityId, type EntityId, type WorldId } from '../base/ids'
 import { nextRandom, seedStream } from '../base/random'
+import type { Walk } from './walking'
 import type { DecisionTrace } from '../decisions/types'
 
 export const PULSE_TRAIT_IDS = [
@@ -34,6 +35,7 @@ export interface Person {
   readonly id: PersonId
   readonly name: string
   readonly position: Position
+  readonly walk?: Walk
   readonly traits: PulseTraits
   readonly needs: { readonly hunger: number; readonly fatigue: number }
   readonly beliefs: Readonly<Partial<Record<FoodPatchId, FoodBelief>>>

@@ -6,7 +6,7 @@ test('renders the island and Gasoek One clock across window sizes', async ({ pag
 
   await page.goto('/')
   const heading = page.getByRole('heading', { name: 'Project.Eden' })
-  const subtitle = page.getByText('살아움직이는 섬', { exact: true })
+  const subtitle = page.getByText('살아 움직이는 섬', { exact: true })
   const clock = page.locator('time')
   const canvas = page.locator('canvas')
   await expect(heading).toBeVisible()
