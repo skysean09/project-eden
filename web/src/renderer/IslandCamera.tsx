@@ -9,8 +9,16 @@ const defaultTarget = new Vector3(0, .25, 0)
 const minZoom = .75
 const maxZoom = 2.4
 
-function fitZoom(width: number, height: number) {
-  return Math.max(.01, Math.min(width / 16.8, height / 10.5))
+function frameIsland(camera: OrthographicCamera, width: number, height: number) {
+  const compact = width <= 680
+  const usableWidth = compact ? width * .96 : width * .72
+  const usableHeight = height * (compact ? .68 : .86)
+
+  // Offset the projection instead of the world, so orbiting still centres on the island.
+  if (width > 0 && height > 0) {
+    camera.setViewOffset(width, height, compact ? 0 : -width * .17, compact ? -height * .16 : 0, width, height)
+  }
+  return Math.max(.01, Math.min(usableWidth / 16.8, usableHeight / 10.5))
 }
 
 function readView() {
@@ -46,7 +54,7 @@ export function IslandCamera({ resetRef }: { resetRef: RefObject<(() => void) | 
     controls.maxPolarAngle = Math.PI * .40
     controls.maxTargetRadius = 2.35
     const initialSize = get().size
-    let fittedZoom = fitZoom(initialSize.width, initialSize.height)
+    let fittedZoom = frameIsland(camera, initialSize.width, initialSize.height)
     let saveTimer: number | undefined
 
     function setZoom(ortho: OrthographicCamera, multiplier: number) {
@@ -64,7 +72,7 @@ export function IslandCamera({ resetRef }: { resetRef: RefObject<(() => void) | 
 
     fit.current = (width, height) => {
       const multiplier = camera.zoom / fittedZoom
-      fittedZoom = fitZoom(width, height)
+      fittedZoom = frameIsland(camera, width, height)
       controls.minZoom = fittedZoom * minZoom
       controls.maxZoom = fittedZoom * maxZoom
       setZoom(camera, multiplier)

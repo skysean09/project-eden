@@ -23,16 +23,15 @@ test('renders the island and Gasoek One clock across window sizes', async ({ pag
   for (const [width, height] of [[1280, 720], [768, 460], [390, 540], [320, 240]]) {
     await page.setViewportSize({ width, height })
     await expect.poll(async () => {
-      const panelBox = await page.getByRole("region", { name: "3D 섬" }).boundingBox()
       const clockBox = await clock.boundingBox()
       const sceneBox = await canvas.boundingBox()
-      if (!clockBox || !sceneBox || !panelBox) return false
-      const noOverlap = clockBox.x + clockBox.width <= sceneBox.x
-        || clockBox.y + clockBox.height <= sceneBox.y
-      return noOverlap && clockBox.x + clockBox.width <= width
-        && sceneBox.x + sceneBox.width <= width + 1
-        && Math.abs(sceneBox.width - panelBox.width) < 1
-        && Math.abs(sceneBox.height - panelBox.height) < 1
+      const toggle = await page.getByRole('button', { name: '메뉴 열기' }).boundingBox()
+      if (!clockBox || !sceneBox || !toggle) return false
+      return Math.abs(sceneBox.x) < 1 && Math.abs(sceneBox.y) < 1
+        && Math.abs(sceneBox.width - width) < 1 && Math.abs(sceneBox.height - height) < 1
+        && clockBox.x > sceneBox.x && clockBox.y > sceneBox.y
+        && clockBox.y + clockBox.height < height && toggle.x + toggle.width <= width
+        && clockBox.y < height * .48
     }).toBe(true)
     if (width === 1280 || width === 390) {
       await page.screenshot({ path: info.outputPath(`eden-${width}.png`) })
